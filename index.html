@@ -102,8 +102,8 @@
       <!-- Desktop Nav -->
       <nav class="hidden md:flex items-center gap-7 text-sm font-medium text-zinc-300">
         <button onclick="scrollToSection('home')" class="hover:text-white transition-colors">Home</button>
+        <button onclick="scrollToSection('status-board')" class="text-violet-300 hover:text-white font-semibold transition-colors">Status</button>
         <button onclick="scrollToSection('highlights')" class="hover:text-white transition-colors">Highlights</button>
-        <button onclick="openRegisterModal()" class="text-violet-400 hover:text-violet-300 font-semibold transition-colors">Register</button>
         <button onclick="scrollToSection('gallery')" class="hover:text-white transition-colors">Gallery</button>
         <button onclick="scrollToSection('feedback')" class="hover:text-white transition-colors">Feedback</button>
       </nav>
@@ -134,15 +134,15 @@
     const DEFAULT_SITE_CONFIG = {
       brandName: 'AFTER PARTY',
       tagline: '2026',
-      liveBadgeText: 'Live Registration Open • Official Portal',
+      liveBadgeText: 'Admin-Managed Registrations • Live Status Board',
       heroLine1: "THE NIGHT DOESN'T",
       heroLine2: 'END HERE.',
-      heroDescription: "Register now to reserve your spot at Bhopal's premier after-party. Receive your unique Booking ID instantly while payments and passes are securely verified by the event team.",
+      heroDescription: "Registrations and payment verifications are managed exclusively by the event admin team. Check the live registration and payment status board below.",
       date: 'Saturday, Dec 26, 2026',
       targetDateISO: '2026-12-26T22:30:00',
       time: '10:30 PM – 04:00 AM',
       venue: 'Skyline Vault Rooftop, Bhopal',
-      registerBtnText: 'Register Now',
+      statusBtnText: 'View Status Board',
       galleryBtnText: 'View Gallery',
       gallerySubLabel: 'After-Party Memories',
       galleryTitle: 'Photo Gallery',
@@ -152,7 +152,7 @@
     };
 
     const STORAGE_KEYS = {
-      students: 'aura_empty_students',
+      registrations: 'aura_registrations_cache',
       feedback: 'aura_empty_feedback',
       gallery: 'aura_empty_gallery',
       siteConfig: 'aura_site_config',
@@ -164,23 +164,21 @@ VITE_SUPABASE_ANON_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFz
 
 # NEVER expose SUPABASE_SERVICE_ROLE_KEY in frontend code!`;
 
-    const SUPABASE_URL = 'https://drwbdaenxebstlueykpd.supabase.co';
-    const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRyd2JkYWVueGVic3RsdWV5a3BkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc1NzY1NzgsImV4cCI6MjExMzE1MjU3OH0.w3MOjT3oKJxZ0GEbYBQT3ntc4lNPOZpiFnMFfEGSMGM';
-    const supabaseClient = (window.supabase && typeof window.supabase.createClient === 'function')
-      ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
-      : null;
-
-    function refreshIcons() {
-      if (window.lucide && typeof window.lucide.createIcons === 'function') {
-        window.lucide.createIcons();
-      }
-    }
-
-    const SUPABASE_SQL_SCHEMA = `-- AFTER PARTY - Production Supabase PostgreSQL Schema, RLS & Realtime
+    const SUPABASE_SQL_SCHEMA = `-- AFTER PARTY - Admin-Managed Registrations, Public Status, Gallery & Feedback
 CREATE TABLE IF NOT EXISTS public.admin_profiles (
   id UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
   email TEXT UNIQUE NOT NULL,
   role TEXT NOT NULL DEFAULT 'admin' CHECK (role IN ('admin', 'superadmin')),
+  created_at TIMESTAMPTZ DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS public.registrations (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  participant_name TEXT NOT NULL,
+  phone TEXT DEFAULT '',
+  registration_status TEXT NOT NULL DEFAULT 'Registered' CHECK (registration_status IN ('Registered', 'Pending')),
+  payment_status TEXT NOT NULL DEFAULT 'Not Done' CHECK (payment_status IN ('Done', 'Not Done')),
+  notes TEXT DEFAULT '',
   created_at TIMESTAMPTZ DEFAULT now()
 );
 
@@ -194,9 +192,15 @@ CREATE TABLE IF NOT EXISTS public.gallery (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   url TEXT NOT NULL,
   caption TEXT NOT NULL,
-  event_name TEXT NOT NULL,
+  event_name TEXT NOT NULL DEFAULT 'AFTER PARTY',
   created_at TIMESTAMPTZ DEFAULT now()
 );
+
+ALTER TABLE public.gallery
+  ADD COLUMN IF NOT EXISTS url TEXT,
+  ADD COLUMN IF NOT EXISTS caption TEXT DEFAULT '',
+  ADD COLUMN IF NOT EXISTS event_name TEXT DEFAULT 'AFTER PARTY',
+  ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ DEFAULT now();
 
 CREATE TABLE IF NOT EXISTS public.feedback (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -207,49 +211,27 @@ CREATE TABLE IF NOT EXISTS public.feedback (
   created_at TIMESTAMPTZ DEFAULT now()
 );
 
-CREATE TABLE IF NOT EXISTS public.students (
-  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  booking_id TEXT UNIQUE NOT NULL,
-  full_name TEXT NOT NULL,
-  phone TEXT UNIQUE NOT NULL,
-  college TEXT DEFAULT '',
-  email TEXT DEFAULT '',
-  registration_date DATE DEFAULT CURRENT_DATE,
-  total_fee NUMERIC DEFAULT 0,
-  token_amount NUMERIC DEFAULT 0,
-  amount_received NUMERIC DEFAULT 0,
-  remaining_balance NUMERIC DEFAULT 0,
-  payment_status TEXT NOT NULL DEFAULT 'Pending' CHECK (payment_status IN ('Pending', 'Token Paid', 'Partially Paid', 'Fully Paid')),
-  payment_method TEXT DEFAULT '',
-  transaction_id TEXT DEFAULT '',
-  payment_date DATE,
-  created_at TIMESTAMPTZ DEFAULT now()
-);
-
-ALTER TABLE public.students
-  ADD COLUMN IF NOT EXISTS college TEXT DEFAULT '',
-  ADD COLUMN IF NOT EXISTS email TEXT DEFAULT '',
-  ADD COLUMN IF NOT EXISTS registration_date DATE DEFAULT CURRENT_DATE,
-  ADD COLUMN IF NOT EXISTS total_fee NUMERIC DEFAULT 0,
-  ADD COLUMN IF NOT EXISTS token_amount NUMERIC DEFAULT 0,
-  ADD COLUMN IF NOT EXISTS amount_received NUMERIC DEFAULT 0,
-  ADD COLUMN IF NOT EXISTS remaining_balance NUMERIC DEFAULT 0,
-  ADD COLUMN IF NOT EXISTS payment_status TEXT NOT NULL DEFAULT 'Pending',
-  ADD COLUMN IF NOT EXISTS payment_method TEXT DEFAULT '',
-  ADD COLUMN IF NOT EXISTS transaction_id TEXT DEFAULT '',
-  ADD COLUMN IF NOT EXISTS payment_date DATE,
-  ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ DEFAULT now();
-
 ALTER TABLE public.admin_profiles ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.registrations ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.site_config ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.gallery ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.feedback ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.students ENABLE ROW LEVEL SECURITY;
 
-DROP POLICY IF EXISTS "Admins can read their own profile" ON public.admin_profiles;
-CREATE POLICY "Admins can read their own profile"
+DROP POLICY IF EXISTS "Admins can read own profile" ON public.admin_profiles;
+CREATE POLICY "Admins can read own profile"
   ON public.admin_profiles FOR SELECT TO authenticated
   USING (id = auth.uid());
+
+DROP POLICY IF EXISTS "Public can view registration status" ON public.registrations;
+CREATE POLICY "Public can view registration status"
+  ON public.registrations FOR SELECT TO anon, authenticated
+  USING (true);
+
+DROP POLICY IF EXISTS "Admin manages registrations" ON public.registrations;
+CREATE POLICY "Admin manages registrations"
+  ON public.registrations FOR ALL TO authenticated
+  USING (EXISTS (SELECT 1 FROM public.admin_profiles WHERE id = auth.uid()))
+  WITH CHECK (EXISTS (SELECT 1 FROM public.admin_profiles WHERE id = auth.uid()));
 
 DROP POLICY IF EXISTS "Public read site_config" ON public.site_config;
 CREATE POLICY "Public read site_config" ON public.site_config FOR SELECT USING (true);
@@ -262,9 +244,6 @@ CREATE POLICY "Public read approved feedback" ON public.feedback FOR SELECT USIN
 
 DROP POLICY IF EXISTS "Public submit feedback" ON public.feedback;
 CREATE POLICY "Public submit feedback" ON public.feedback FOR INSERT TO anon, authenticated WITH CHECK (status = 'Pending');
-
-DROP POLICY IF EXISTS "Public can register students" ON public.students;
-CREATE POLICY "Public can register students" ON public.students FOR INSERT TO anon, authenticated WITH CHECK (true);
 
 DROP POLICY IF EXISTS "Admin manage site_config" ON public.site_config;
 CREATE POLICY "Admin manage site_config" ON public.site_config FOR ALL TO authenticated
@@ -281,27 +260,25 @@ CREATE POLICY "Admin manage feedback" ON public.feedback FOR ALL TO authenticate
   USING (EXISTS (SELECT 1 FROM public.admin_profiles WHERE id = auth.uid()))
   WITH CHECK (EXISTS (SELECT 1 FROM public.admin_profiles WHERE id = auth.uid()));
 
-DROP POLICY IF EXISTS "Admin manage students" ON public.students;
-CREATE POLICY "Admin manage students" ON public.students FOR ALL TO authenticated
-  USING (EXISTS (SELECT 1 FROM public.admin_profiles WHERE id = auth.uid()))
-  WITH CHECK (EXISTS (SELECT 1 FROM public.admin_profiles WHERE id = auth.uid()));
-
-CREATE OR REPLACE FUNCTION public.get_live_registration_count()
-RETURNS INTEGER
-LANGUAGE sql
-SECURITY DEFINER
-SET search_path = public
-AS $$
-  SELECT count(*)::integer FROM public.students;
-$$;
-
 GRANT USAGE ON SCHEMA public TO anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.get_live_registration_count() TO anon, authenticated;
-GRANT SELECT ON public.site_config, public.gallery, public.feedback TO anon, authenticated;
-GRANT INSERT ON public.feedback, public.students TO anon, authenticated;
-GRANT ALL ON public.site_config, public.gallery, public.feedback, public.students TO authenticated;
+GRANT SELECT ON public.admin_profiles TO authenticated;
+GRANT SELECT ON public.registrations, public.site_config, public.gallery TO anon, authenticated;
+GRANT SELECT, INSERT ON public.feedback TO anon, authenticated;
+GRANT ALL ON public.registrations, public.site_config, public.gallery, public.feedback TO authenticated;
 
 NOTIFY pgrst, 'reload schema';`;
+
+    const SUPABASE_URL = 'https://drwbdaenxebstlueykpd.supabase.co';
+    const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRyd2JkYWVueGVic3RsdWV5a3BkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc1NzY1NzgsImV4cCI6MjExMzE1MjU3OH0.w3MOjT3oKJxZ0GEbYBQT3ntc4lNPOZpiFnMFfEGSMGM';
+    const supabaseClient = (window.supabase && typeof window.supabase.createClient === 'function')
+      ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+      : null;
+
+    function refreshIcons() {
+      if (window.lucide && typeof window.lucide.createIcons === 'function') {
+        window.lucide.createIcons();
+      }
+    }
 
     // ==========================================
     // APPLICATION STATE
@@ -340,19 +317,19 @@ NOTIFY pgrst, 'reload schema';`;
       mobileMenuOpen: false,
 
       siteConfig: loadSiteConfig(),
-      students: [],
-      liveStudentCount: 0,
+      registrations: loadStorage(STORAGE_KEYS.registrations, []),
       gallery: loadStorage(STORAGE_KEYS.gallery, []),
       feedbacks: loadStorage(STORAGE_KEYS.feedback, []),
 
       galleryFilter: 'All',
-      searchQuery: '',
-      statusFilter: 'All',
+      publicStatusSearch: '',
+      publicPaymentFilter: 'All',
+      adminSearchQuery: '',
+      adminPaymentFilter: 'All',
       feedbackRating: 5,
 
       modal: null,
-      registrationSuccess: null,
-      selectedStudent: null,
+      selectedRegistration: null,
       selectedPhoto: null,
     };
 
@@ -373,6 +350,23 @@ NOTIFY pgrst, 'reload schema';`;
         if (!cfgErr && cfgRow && cfgRow.config) {
           state.siteConfig = { ...DEFAULT_SITE_CONFIG, ...cfgRow.config };
           saveStorage(STORAGE_KEYS.siteConfig, state.siteConfig);
+        }
+
+        const { data: regRows, error: regErr } = await supabaseClient
+          .from('registrations')
+          .select('*')
+          .order('created_at', { ascending: false });
+        if (!regErr && Array.isArray(regRows)) {
+          state.registrations = regRows.map((r) => ({
+            id: r.id,
+            participantName: r.participant_name || '',
+            phone: r.phone || '',
+            registrationStatus: r.registration_status || 'Registered',
+            paymentStatus: r.payment_status || 'Not Done',
+            notes: r.notes || '',
+            createdAt: r.created_at,
+          }));
+          saveStorage(STORAGE_KEYS.registrations, state.registrations);
         }
 
         const { data: galRows, error: galErr } = await supabaseClient
@@ -406,41 +400,6 @@ NOTIFY pgrst, 'reload schema';`;
           saveStorage(STORAGE_KEYS.feedback, state.feedbacks);
         }
 
-        const { data: countData, error: countErr } = await supabaseClient.rpc('get_live_registration_count');
-        if (!countErr && typeof countData === 'number') {
-          state.liveStudentCount = countData;
-        }
-
-        if (state.isAdminAuth) {
-          const { data: stRows, error: stErr } = await supabaseClient
-            .from('students')
-            .select('*')
-            .order('created_at', { ascending: false });
-          if (!stErr && Array.isArray(stRows)) {
-            state.students = stRows.map((s) => ({
-              id: s.id,
-              bookingId: s.booking_id,
-              fullName: s.full_name,
-              phone: s.phone,
-              college: s.college || '',
-              email: s.email || '',
-              registrationDate: s.registration_date,
-              createdAt: s.created_at,
-              totalFee: Number(s.total_fee) || 0,
-              tokenAmount: Number(s.token_amount) || 0,
-              amountReceived: Number(s.amount_received) || 0,
-              remainingBalance: Number(s.remaining_balance) || 0,
-              paymentStatus: s.payment_status || 'Pending',
-              paymentMethod: s.payment_method || '',
-              transactionId: s.transaction_id || '',
-              paymentDate: s.payment_date || '',
-            }));
-            state.liveStudentCount = state.students.length;
-          }
-        } else {
-          state.students = [];
-        }
-
         render();
       } catch (err) {
         console.error('Supabase sync error:', err);
@@ -451,17 +410,17 @@ NOTIFY pgrst, 'reload schema';`;
       if (!supabaseClient || realtimeChannel) return;
       try {
         realtimeChannel = supabaseClient
-          .channel('after-party-global')
+          .channel('after-party-registrations-global')
           .on('postgres_changes', { event: '*', schema: 'public', table: 'site_config' }, () => {
+            loadGlobalDataFromSupabase();
+          })
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'registrations' }, () => {
             loadGlobalDataFromSupabase();
           })
           .on('postgres_changes', { event: '*', schema: 'public', table: 'gallery' }, () => {
             loadGlobalDataFromSupabase();
           })
           .on('postgres_changes', { event: '*', schema: 'public', table: 'feedback' }, () => {
-            loadGlobalDataFromSupabase();
-          })
-          .on('postgres_changes', { event: '*', schema: 'public', table: 'students' }, () => {
             loadGlobalDataFromSupabase();
           })
           .subscribe();
@@ -481,29 +440,18 @@ NOTIFY pgrst, 'reload schema';`;
         .replace(/"/g, '&quot;')
         .replace(/'/g, '&#039;');
 
-    const generateBookingId = () => {
-      const random = Math.floor(1000 + Math.random() * 9000);
-      return `AP-2026-${random}`;
+    const getPaymentBadgeClasses = (status) => {
+      if (status === 'Done') {
+        return 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/35';
+      }
+      return 'bg-rose-500/15 text-rose-300 border border-rose-500/35';
     };
 
-    const formatCurrency = (amount) =>
-      new Intl.NumberFormat('en-IN', {
-        style: 'currency',
-        currency: 'INR',
-        maximumFractionDigits: 0,
-      }).format(Number(amount) || 0);
-
-    const getStatusBadgeClasses = (status) => {
-      switch (status) {
-        case 'Fully Paid':
-          return 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30';
-        case 'Token Paid':
-          return 'bg-amber-500/15 text-amber-300 border border-amber-500/30';
-        case 'Partially Paid':
-          return 'bg-blue-500/15 text-blue-400 border border-blue-500/30';
-        default:
-          return 'bg-rose-500/15 text-rose-400 border border-rose-500/30';
+    const getRegBadgeClasses = (status) => {
+      if (status === 'Registered') {
+        return 'bg-violet-500/15 text-violet-300 border border-violet-500/35';
       }
+      return 'bg-amber-500/15 text-amber-300 border border-amber-500/35';
     };
 
     const copyTextToClipboard = (text, onSuccess) => {
@@ -616,7 +564,6 @@ NOTIFY pgrst, 'reload schema';`;
       if (supabaseClient) await supabaseClient.auth.signOut();
       state.isAdminAuth = false;
       state.adminEmail = '';
-      state.students = [];
       state.activeView = 'home';
       await loadGlobalDataFromSupabase();
       render();
@@ -645,34 +592,37 @@ NOTIFY pgrst, 'reload schema';`;
     }
 
     // ==========================================
-    // MODALS
+    // MODALS (ADMIN ONLY)
     // ==========================================
-    function openRegisterModal() {
-      state.modal = 'register';
-      state.registrationSuccess = null;
-      state.mobileMenuOpen = false;
-      renderHeader();
+    function openAddRegistrationModal() {
+      if (!state.isAdminAuth) {
+        showToast('Only logged-in admins can add registrations.', 'error');
+        return;
+      }
+      state.selectedRegistration = null;
+      state.modal = 'add-registration';
       renderModal();
     }
 
-    function openPaymentModal(studentId) {
-      state.selectedStudent = state.students.find((s) => s.id === studentId) || null;
-      if (!state.selectedStudent) return;
-      state.modal = 'payment';
+    function openEditRegistrationModal(regId) {
+      if (!state.isAdminAuth) {
+        showToast('Only logged-in admins can edit registrations.', 'error');
+        return;
+      }
+      state.selectedRegistration = state.registrations.find((r) => r.id === regId) || null;
+      if (!state.selectedRegistration) return;
+      state.modal = 'edit-registration';
       renderModal();
     }
 
-    function openViewStudentModal(studentId) {
-      state.selectedStudent = state.students.find((s) => s.id === studentId) || null;
-      if (!state.selectedStudent) return;
-      state.modal = 'view-student';
-      renderModal();
-    }
-
-    function openDeleteStudentModal(studentId) {
-      state.selectedStudent = state.students.find((s) => s.id === studentId) || null;
-      if (!state.selectedStudent) return;
-      state.modal = 'delete-student';
+    function openDeleteRegistrationModal(regId) {
+      if (!state.isAdminAuth) {
+        showToast('Only logged-in admins can delete registrations.', 'error');
+        return;
+      }
+      state.selectedRegistration = state.registrations.find((r) => r.id === regId) || null;
+      if (!state.selectedRegistration) return;
+      state.modal = 'delete-registration';
       renderModal();
     }
 
@@ -692,8 +642,7 @@ NOTIFY pgrst, 'reload schema';`;
 
     function closeModal() {
       state.modal = null;
-      state.registrationSuccess = null;
-      state.selectedStudent = null;
+      state.selectedRegistration = null;
       state.selectedPhoto = null;
       renderModal();
     }
@@ -815,7 +764,7 @@ NOTIFY pgrst, 'reload schema';`;
         targetDateISO: document.getElementById('cfg-targetDateISO').value || DEFAULT_SITE_CONFIG.targetDateISO,
         time: document.getElementById('cfg-time').value.trim() || DEFAULT_SITE_CONFIG.time,
         venue: document.getElementById('cfg-venue').value.trim() || DEFAULT_SITE_CONFIG.venue,
-        registerBtnText: document.getElementById('cfg-registerBtnText').value.trim() || DEFAULT_SITE_CONFIG.registerBtnText,
+        statusBtnText: document.getElementById('cfg-statusBtnText').value.trim() || DEFAULT_SITE_CONFIG.statusBtnText,
         galleryBtnText: document.getElementById('cfg-galleryBtnText').value.trim() || DEFAULT_SITE_CONFIG.galleryBtnText,
         gallerySubLabel: document.getElementById('cfg-gallerySubLabel').value.trim() || DEFAULT_SITE_CONFIG.gallerySubLabel,
         galleryTitle: document.getElementById('cfg-galleryTitle').value.trim() || DEFAULT_SITE_CONFIG.galleryTitle,
@@ -856,70 +805,124 @@ NOTIFY pgrst, 'reload schema';`;
       showToast('Site settings reset to defaults for everyone.', 'info');
     }
 
-    async function handleRegisterSubmit(e) {
+    async function handleAddRegistrationSubmit(e) {
       e.preventDefault();
-      const fullName = document.getElementById('reg-name').value.trim();
-      const rawPhone = document.getElementById('reg-phone').value;
-      const college = document.getElementById('reg-college').value.trim();
-      const email = document.getElementById('reg-email').value.trim();
-      const errorBox = document.getElementById('reg-error');
+      if (!state.isAdminAuth) {
+        showToast('Only logged-in admins can add registrations.', 'error');
+        return;
+      }
+      const participantName = document.getElementById('add-reg-name').value.trim();
+      const phone = document.getElementById('add-reg-phone').value.trim();
+      const registrationStatus = document.getElementById('add-reg-status').value;
+      const paymentStatus = document.getElementById('add-reg-payment').value;
+      const notes = document.getElementById('add-reg-notes').value.trim();
+      const errorBox = document.getElementById('add-reg-error');
 
-      const cleanedPhone = rawPhone.replace(/\D/g, '');
-      if (cleanedPhone.length < 10) {
-        errorBox.textContent = 'Please enter a valid 10-digit phone number.';
+      if (!participantName) {
+        errorBox.textContent = 'Participant name is required.';
         errorBox.classList.remove('hidden');
         return;
       }
-
       if (!supabaseClient) {
-        errorBox.textContent = 'Supabase connection unavailable. Refresh and try again.';
+        errorBox.textContent = 'Supabase connection unavailable.';
         errorBox.classList.remove('hidden');
         return;
       }
 
       errorBox.classList.add('hidden');
-      const bookingId = generateBookingId();
-      const nowDate = new Date().toISOString().slice(0, 10);
-
-      // Avoid .select().single() for anon inserts so 403/RLS on SELECT never blocks registration
       const { error } = await supabaseClient
-        .from('students')
+        .from('registrations')
         .insert([{
-          booking_id: bookingId,
-          full_name: fullName,
-          phone: cleanedPhone,
-          college,
-          email,
-          registration_date: nowDate,
-          payment_status: 'Pending',
+          participant_name: participantName,
+          phone,
+          registration_status: registrationStatus,
+          payment_status: paymentStatus,
+          notes,
         }]);
 
       if (error) {
-        errorBox.textContent = error.code === '23505'
-          ? 'This phone number is already registered.'
-          : (error.message || 'Registration failed.');
+        errorBox.textContent = error.message || 'Could not add registration.';
         errorBox.classList.remove('hidden');
         showToast(errorBox.textContent, 'error');
         return;
       }
 
-      const mapped = {
-        id: bookingId,
-        bookingId,
-        fullName,
-        phone: cleanedPhone,
-        college,
-        email,
-        registrationDate: nowDate,
-        createdAt: new Date().toISOString(),
-        totalFee: 0, tokenAmount: 0, amountReceived: 0, remainingBalance: 0,
-        paymentStatus: 'Pending', paymentMethod: '', transactionId: '', paymentDate: '',
-      };
-
-      state.registrationSuccess = mapped;
       await loadGlobalDataFromSupabase();
-      renderModal();
-      showToast(`Registered! Booking ID: ${mapped.bookingId}`, 'success');
+      closeModal();
+      showToast(`Added ${participantName} (${paymentStatus})!`, 'success');
+    }
+
+    async function handleEditRegistrationSubmit(e) {
+      e.preventDefault();
+      if (!state.isAdminAuth || !state.selectedRegistration) return;
+      const participantName = document.getElementById('edit-reg-name').value.trim();
+      const phone = document.getElementById('edit-reg-phone').value.trim();
+      const registrationStatus = document.getElementById('edit-reg-status').value;
+      const paymentStatus = document.getElementById('edit-reg-payment').value;
+      const notes = document.getElementById('edit-reg-notes').value.trim();
+
+      if (!supabaseClient) {
+        showToast('Supabase connection unavailable.', 'error');
+        return;
+      }
+
+      const { error } = await supabaseClient
+        .from('registrations')
+        .update({
+          participant_name: participantName,
+          phone,
+          registration_status: registrationStatus,
+          payment_status: paymentStatus,
+          notes,
+        })
+        .eq('id', state.selectedRegistration.id);
+
+      if (error) {
+        showToast('Update failed: ' + error.message, 'error');
+        return;
+      }
+
+      await loadGlobalDataFromSupabase();
+      closeModal();
+      showToast('Registration & payment status updated!', 'success');
+    }
+
+    async function quickTogglePaymentStatus(regId, currentPaymentStatus) {
+      if (!state.isAdminAuth || !supabaseClient) return;
+      const nextStatus = currentPaymentStatus === 'Done' ? 'Not Done' : 'Done';
+      const { error } = await supabaseClient
+        .from('registrations')
+        .update({ payment_status: nextStatus })
+        .eq('id', regId);
+
+      if (error) {
+        showToast('Could not toggle payment status: ' + error.message, 'error');
+        return;
+      }
+      await loadGlobalDataFromSupabase();
+      showToast(`Payment marked as ${nextStatus}.`, 'success');
+    }
+
+    async function confirmDeleteRegistration() {
+      if (!state.isAdminAuth || !state.selectedRegistration) return;
+      if (!supabaseClient) {
+        showToast('Supabase connection unavailable.', 'error');
+        return;
+      }
+
+      const { error } = await supabaseClient
+        .from('registrations')
+        .delete()
+        .eq('id', state.selectedRegistration.id);
+
+      if (error) {
+        showToast('Delete failed: ' + error.message, 'error');
+        return;
+      }
+
+      await loadGlobalDataFromSupabase();
+      closeModal();
+      showToast('Registration deleted.', 'info');
     }
 
     async function handleFeedbackSubmit(e) {
@@ -952,77 +955,6 @@ NOTIFY pgrst, 'reload schema';`;
       setFeedbackRating(5);
       await loadGlobalDataFromSupabase();
       showToast('Feedback submitted! It will appear once approved by admin.', 'success');
-    }
-
-    function updatePaymentRemainingPreview() {
-      const fee = Number(document.getElementById('pay-total-fee').value) || 0;
-      const received = Number(document.getElementById('pay-received').value) || 0;
-      const remaining = Math.max(fee - received, 0);
-      const previewEl = document.getElementById('pay-remaining-preview');
-      if (previewEl) previewEl.textContent = formatCurrency(remaining);
-    }
-
-    async function handlePaymentSave(e) {
-      e.preventDefault();
-      if (!state.selectedStudent) return;
-      const totalFee = Number(document.getElementById('pay-total-fee').value) || 0;
-      const tokenAmount = Number(document.getElementById('pay-token').value) || 0;
-      const amountReceived = Number(document.getElementById('pay-received').value) || 0;
-      const paymentStatus = document.getElementById('pay-status').value;
-      const paymentMethod = document.getElementById('pay-method').value;
-      const transactionId = document.getElementById('pay-txid').value.trim();
-      const paymentDate = document.getElementById('pay-date').value || null;
-      const remainingBalance = Math.max(totalFee - amountReceived, 0);
-
-      if (!supabaseClient) {
-        showToast('Supabase connection unavailable.', 'error');
-        return;
-      }
-
-      const { error } = await supabaseClient
-        .from('students')
-        .update({
-          total_fee: totalFee,
-          token_amount: tokenAmount,
-          amount_received: amountReceived,
-          remaining_balance: remainingBalance,
-          payment_status: paymentStatus,
-          payment_method: paymentMethod,
-          transaction_id: transactionId,
-          payment_date: paymentDate,
-        })
-        .eq('id', state.selectedStudent.id);
-
-      if (error) {
-        showToast('Payment update failed: ' + error.message, 'error');
-        return;
-      }
-
-      await loadGlobalDataFromSupabase();
-      closeModal();
-      showToast('Payment details saved to Supabase!', 'success');
-    }
-
-    async function confirmDeleteStudent() {
-      if (!state.selectedStudent) return;
-      if (!supabaseClient) {
-        showToast('Supabase connection unavailable.', 'error');
-        return;
-      }
-
-      const { error } = await supabaseClient
-        .from('students')
-        .delete()
-        .eq('id', state.selectedStudent.id);
-
-      if (error) {
-        showToast('Delete failed: ' + error.message, 'error');
-        return;
-      }
-
-      await loadGlobalDataFromSupabase();
-      closeModal();
-      showToast('Student record deleted.', 'info');
     }
 
     async function handleAddPhoto(e) {
@@ -1103,50 +1035,76 @@ NOTIFY pgrst, 'reload schema';`;
       showToast('Feedback deleted.', 'info');
     }
 
-    function handleSearchChange(val) {
-      state.searchQuery = val;
-      renderStudentsTableBody();
+    // ==========================================
+    // FILTERING & CSV EXPORT
+    // ==========================================
+    function handlePublicStatusSearch(val) {
+      state.publicStatusSearch = val;
+      renderPublicStatusList();
     }
 
-    function handleStatusFilterChange(val) {
-      state.statusFilter = val;
-      renderStudentsTableBody();
+    function handlePublicPaymentFilter(val) {
+      state.publicPaymentFilter = val;
+      renderPublicStatusList();
     }
 
-    function getFilteredStudents() {
-      const q = state.searchQuery.toLowerCase().trim();
-      return [...state.students]
-        .sort((a, b) => new Date(b.createdAt || b.registrationDate) - new Date(a.createdAt || a.registrationDate))
-        .filter((s) => {
+    function getFilteredPublicRegistrations() {
+      const q = state.publicStatusSearch.toLowerCase().trim();
+      return [...state.registrations]
+        .sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0))
+        .filter((r) => {
+          const matchesSearch = !q || r.participantName.toLowerCase().includes(q) || (r.notes || '').toLowerCase().includes(q);
+          const matchesPayment = state.publicPaymentFilter === 'All' || r.paymentStatus === state.publicPaymentFilter;
+          return matchesSearch && matchesPayment;
+        });
+    }
+
+    function handleAdminSearchChange(val) {
+      state.adminSearchQuery = val;
+      renderAdminRegistrationsTable();
+    }
+
+    function handleAdminPaymentFilterChange(val) {
+      state.adminPaymentFilter = val;
+      renderAdminRegistrationsTable();
+    }
+
+    function getFilteredAdminRegistrations() {
+      const q = state.adminSearchQuery.toLowerCase().trim();
+      return [...state.registrations]
+        .sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0))
+        .filter((r) => {
           const matchesSearch =
             !q ||
-            s.fullName.toLowerCase().includes(q) ||
-            s.phone.includes(q) ||
-            s.bookingId.toLowerCase().includes(q);
-          const matchesStatus = state.statusFilter === 'All' || s.paymentStatus === state.statusFilter;
-          return matchesSearch && matchesStatus;
+            r.participantName.toLowerCase().includes(q) ||
+            (r.phone || '').toLowerCase().includes(q) ||
+            (r.notes || '').toLowerCase().includes(q);
+          const matchesPayment = state.adminPaymentFilter === 'All' || r.paymentStatus === state.adminPaymentFilter;
+          return matchesSearch && matchesPayment;
         });
     }
 
     function handleExportCSV() {
-      const rowsData = getFilteredStudents();
+      const rowsData = getFilteredAdminRegistrations();
       if (rowsData.length === 0) {
-        showToast('No student records to export yet.', 'error');
+        showToast('No registration records to export yet.', 'error');
         return;
       }
-      const headers = ['Booking ID', 'Full Name', 'Phone', 'College', 'Email', 'Reg Date', 'Status', 'Total Fee', 'Token', 'Received', 'Remaining', 'Method', 'TxID', 'Pay Date'];
-      const rows = rowsData.map((s) => [
-        s.bookingId, `"${(s.fullName || '').replace(/"/g, '""')}"`, s.phone,
-        `"${(s.college || '').replace(/"/g, '""')}"`, s.email || '', s.registrationDate,
-        s.paymentStatus, s.totalFee, s.tokenAmount, s.amountReceived, s.remainingBalance,
-        s.paymentMethod || '', s.transactionId || '', s.paymentDate || ''
+      const headers = ['Participant Name', 'Phone', 'Registration Status', 'Payment Status', 'Notes', 'Created At'];
+      const rows = rowsData.map((r) => [
+        `"${(r.participantName || '').replace(/"/g, '""')}"`,
+        `"${(r.phone || '').replace(/"/g, '""')}"`,
+        r.registrationStatus,
+        r.paymentStatus,
+        `"${(r.notes || '').replace(/"/g, '""')}"`,
+        r.createdAt || '',
       ]);
       const csvContent = [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
       const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
-      link.setAttribute('download', `after-party-students-${new Date().toISOString().slice(0, 10)}.csv`);
+      link.setAttribute('download', `after-party-registrations-${new Date().toISOString().slice(0, 10)}.csv`);
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
@@ -1190,8 +1148,8 @@ NOTIFY pgrst, 'reload schema';`;
         mobileMenu.classList.remove('hidden');
         mobileMenu.innerHTML = `
           <button onclick="scrollToSection('home')" class="py-2.5 px-3 text-left rounded-xl hover:bg-white/5 text-zinc-200">Home</button>
+          <button onclick="scrollToSection('status-board')" class="py-2.5 px-3 text-left rounded-xl bg-violet-500/15 text-violet-200 font-semibold">Registration &amp; Payment Status</button>
           <button onclick="scrollToSection('highlights')" class="py-2.5 px-3 text-left rounded-xl hover:bg-white/5 text-zinc-200">Highlights</button>
-          <button onclick="openRegisterModal()" class="py-2.5 px-3 text-left rounded-xl bg-gradient-to-r from-violet-600 to-blue-600 text-white font-semibold">Register Now</button>
           <button onclick="scrollToSection('gallery')" class="py-2.5 px-3 text-left rounded-xl hover:bg-white/5 text-zinc-200">Gallery</button>
           <button onclick="scrollToSection('feedback')" class="py-2.5 px-3 text-left rounded-xl hover:bg-white/5 text-zinc-200">Feedback</button>
           <button onclick="setView('${state.isAdminAuth ? 'admin-dashboard' : 'admin-login'}')" class="py-2.5 px-3 text-left rounded-xl border border-white/10 text-violet-300 flex items-center gap-2">
@@ -1207,6 +1165,10 @@ NOTIFY pgrst, 'reload schema';`;
 
     function renderHomeView() {
       const cfg = state.siteConfig;
+      const totalCount = state.registrations.length;
+      const paymentDoneCount = state.registrations.filter((r) => r.paymentStatus === 'Done').length;
+      const paymentNotDoneCount = state.registrations.filter((r) => r.paymentStatus !== 'Done').length;
+
       const approvedFeedback = state.feedbacks.filter((f) => f.status === 'Approved');
       const galleryEvents = ['All', ...Array.from(new Set(state.gallery.map((g) => g.eventName).filter(Boolean)))];
       const filteredGallery = state.galleryFilter === 'All'
@@ -1216,7 +1178,7 @@ NOTIFY pgrst, 'reload schema';`;
       return `
         <main>
           <!-- HERO & LIVE DASHBOARD SECTION -->
-          <section id="home" class="relative min-h-[86vh] flex flex-col items-center justify-center px-4 sm:px-6 lg:px-8 pt-16 pb-20 overflow-hidden">
+          <section id="home" class="relative min-h-[82vh] flex flex-col items-center justify-center px-4 sm:px-6 lg:px-8 pt-16 pb-16 overflow-hidden">
             <div class="relative max-w-5xl mx-auto text-center flex flex-col items-center">
               <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/5 border border-violet-500/30 backdrop-blur-md text-xs sm:text-sm font-medium text-violet-200 mb-6 shadow-[0_0_25px_rgba(139,92,246,0.2)]">
                 <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
@@ -1265,10 +1227,10 @@ NOTIFY pgrst, 'reload schema';`;
                 </div>
               </div>
 
-              <!-- Primary CTA Buttons -->
+              <!-- Primary CTA Buttons (No Public Self-Registration) -->
               <div class="flex flex-col sm:flex-row items-center gap-4 w-full sm:w-auto">
-                <button onclick="openRegisterModal()" class="w-full sm:w-auto px-8 py-4 rounded-2xl bg-gradient-to-r from-violet-600 via-purple-600 to-blue-600 hover:from-violet-500 hover:to-blue-500 text-white font-bold text-base shadow-[0_0_35px_rgba(139,92,246,0.55)] hover:shadow-[0_0_45px_rgba(139,92,246,0.75)] transition-all hover:-translate-y-0.5 flex items-center justify-center gap-2">
-                  <i data-lucide="zap" class="w-5 h-5 fill-white"></i> ${escapeHtml(cfg.registerBtnText)}
+                <button onclick="scrollToSection('status-board')" class="w-full sm:w-auto px-8 py-4 rounded-2xl bg-gradient-to-r from-violet-600 via-purple-600 to-blue-600 hover:from-violet-500 hover:to-blue-500 text-white font-bold text-base shadow-[0_0_35px_rgba(139,92,246,0.55)] hover:shadow-[0_0_45px_rgba(139,92,246,0.75)] transition-all hover:-translate-y-0.5 flex items-center justify-center gap-2">
+                  <i data-lucide="clipboard-check" class="w-5 h-5"></i> ${escapeHtml(cfg.statusBtnText)}
                 </button>
                 <button onclick="scrollToSection('gallery')" class="w-full sm:w-auto px-8 py-4 rounded-2xl bg-white/5 hover:bg-white/10 border border-white/15 backdrop-blur-md text-white font-semibold text-base transition-all flex items-center justify-center gap-2">
                   ${escapeHtml(cfg.galleryBtnText)} <i data-lucide="chevron-right" class="w-4 h-4"></i>
@@ -1276,36 +1238,60 @@ NOTIFY pgrst, 'reload schema';`;
               </div>
             </div>
 
-            <!-- Live Stats Bar -->
-            <div class="max-w-5xl mx-auto w-full mt-16 grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <!-- Live Status Summary Bar -->
+            <div class="max-w-5xl mx-auto w-full mt-14 grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div class="glass-card rounded-3xl p-5 flex items-center gap-4">
                 <div class="w-12 h-12 rounded-2xl bg-violet-500/15 border border-violet-500/30 flex items-center justify-center shrink-0">
                   <i data-lucide="users" class="w-6 h-6 text-violet-400"></i>
                 </div>
                 <div>
-                  <div class="text-2xl font-extrabold text-white">${state.liveStudentCount}</div>
-                  <div class="text-xs text-zinc-400">Live Registrations</div>
-                </div>
-              </div>
-              <div class="glass-card rounded-3xl p-5 flex items-center gap-4">
-                <div class="w-12 h-12 rounded-2xl bg-blue-500/15 border border-blue-500/30 flex items-center justify-center shrink-0">
-                  <i data-lucide="image" class="w-6 h-6 text-blue-400"></i>
-                </div>
-                <div>
-                  <div class="text-2xl font-extrabold text-white">${state.gallery.length}</div>
-                  <div class="text-xs text-zinc-400">Gallery Snapshots</div>
+                  <div class="text-2xl font-extrabold text-white">${totalCount}</div>
+                  <div class="text-xs text-zinc-400">Registered Participants</div>
                 </div>
               </div>
               <div class="glass-card rounded-3xl p-5 flex items-center gap-4">
                 <div class="w-12 h-12 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center shrink-0">
-                  <i data-lucide="shield-check" class="w-6 h-6 text-emerald-400"></i>
+                  <i data-lucide="check-circle-2" class="w-6 h-6 text-emerald-400"></i>
                 </div>
                 <div>
-                  <div class="text-2xl font-extrabold text-white">Verified</div>
-                  <div class="text-xs text-zinc-400">Instant Booking ID Pass</div>
+                  <div class="text-2xl font-extrabold text-emerald-400">${paymentDoneCount}</div>
+                  <div class="text-xs text-zinc-400">Payment Done</div>
+                </div>
+              </div>
+              <div class="glass-card rounded-3xl p-5 flex items-center gap-4">
+                <div class="w-12 h-12 rounded-2xl bg-rose-500/15 border border-rose-500/30 flex items-center justify-center shrink-0">
+                  <i data-lucide="clock-alert" class="w-6 h-6 text-rose-400"></i>
+                </div>
+                <div>
+                  <div class="text-2xl font-extrabold text-rose-400">${paymentNotDoneCount}</div>
+                  <div class="text-xs text-zinc-400">Payment Not Done</div>
                 </div>
               </div>
             </div>
+          </section>
+
+          <!-- PUBLIC REGISTRATION & PAYMENT STATUS BOARD -->
+          <section id="status-board" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20 border-t border-white/5">
+            <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8">
+              <div>
+                <div class="text-xs font-bold tracking-[0.25em] text-emerald-400 uppercase mb-3">Public Read-Only Board</div>
+                <h2 class="text-3xl sm:text-4xl font-extrabold text-white">Registration &amp; Payment Status</h2>
+                <p class="text-sm text-zinc-400 mt-2">Only admins add registrations and update payment status (Done / Not Done). Everyone can view live status here.</p>
+              </div>
+              <div class="flex flex-col sm:flex-row gap-3">
+                <div class="relative">
+                  <i data-lucide="search" class="w-4 h-4 text-zinc-500 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                  <input type="text" value="${escapeHtml(state.publicStatusSearch)}" oninput="handlePublicStatusSearch(this.value)" placeholder="Search participant name..." class="w-full sm:w-64 pl-10 pr-4 py-2.5 rounded-xl bg-white/5 border border-white/10 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-violet-500" />
+                </div>
+                <select onchange="handlePublicPaymentFilter(this.value)" class="px-4 py-2.5 rounded-xl bg-[#0B0B14] border border-white/10 text-sm text-white focus:outline-none focus:border-violet-500">
+                  <option value="All" ${state.publicPaymentFilter === 'All' ? 'selected' : ''}>All Payments</option>
+                  <option value="Done" ${state.publicPaymentFilter === 'Done' ? 'selected' : ''}>Payment Done</option>
+                  <option value="Not Done" ${state.publicPaymentFilter === 'Not Done' ? 'selected' : ''}>Payment Not Done</option>
+                </select>
+              </div>
+            </div>
+
+            <div id="public-status-list-wrapper" class="rounded-3xl glass-card overflow-hidden"></div>
           </section>
 
           <!-- EVENT HIGHLIGHTS SECTION -->
@@ -1331,17 +1317,17 @@ NOTIFY pgrst, 'reload schema';`;
               </div>
               <div class="glass-card p-6 rounded-3xl transition-all hover:-translate-y-1">
                 <div class="w-12 h-12 rounded-2xl bg-blue-500/15 border border-blue-500/30 flex items-center justify-center mb-4">
-                  <i data-lucide="ticket" class="w-6 h-6 text-blue-400"></i>
+                  <i data-lucide="shield-check" class="w-6 h-6 text-blue-400"></i>
                 </div>
-                <h3 class="text-lg font-bold text-white mb-1.5">Digital Pass System</h3>
-                <p class="text-sm text-zinc-400 leading-relaxed">Register online in 20 seconds and receive your unique Booking ID for fast-track entry.</p>
+                <h3 class="text-lg font-bold text-white mb-1.5">Admin Verified Pass</h3>
+                <p class="text-sm text-zinc-400 leading-relaxed">Registrations and payment status (Done / Not Done) are verified directly by the admin team.</p>
               </div>
               <div class="glass-card p-6 rounded-3xl transition-all hover:-translate-y-1">
                 <div class="w-12 h-12 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center mb-4">
                   <i data-lucide="camera" class="w-6 h-6 text-emerald-400"></i>
                 </div>
                 <h3 class="text-lg font-bold text-white mb-1.5">Aftermovie &amp; Photos</h3>
-                <p class="text-sm text-zinc-400 leading-relaxed">Professional photographers covering the night—all memories uploaded live to our Gallery.</p>
+                <p class="text-sm text-zinc-400 leading-relaxed">Event highlights and photo snapshots updated in our gallery.</p>
               </div>
             </div>
           </section>
@@ -1483,7 +1469,7 @@ NOTIFY pgrst, 'reload schema';`;
               </div>
               <div class="flex items-center gap-5">
                 <button onclick="scrollToSection('home')" class="hover:text-white transition-colors">Home</button>
-                <button onclick="scrollToSection('highlights')" class="hover:text-white transition-colors">Highlights</button>
+                <button onclick="scrollToSection('status-board')" class="hover:text-white transition-colors">Status</button>
                 <button onclick="scrollToSection('gallery')" class="hover:text-white transition-colors">Gallery</button>
                 <button onclick="scrollToSection('feedback')" class="hover:text-white transition-colors">Feedback</button>
               </div>
@@ -1491,6 +1477,56 @@ NOTIFY pgrst, 'reload schema';`;
           </footer>
         </main>
       `;
+    }
+
+    function renderPublicStatusList() {
+      const wrapper = document.getElementById('public-status-list-wrapper');
+      if (!wrapper) return;
+      const rows = getFilteredPublicRegistrations();
+      if (rows.length === 0) {
+        wrapper.innerHTML = `
+          <div class="p-14 text-center text-zinc-400">
+            <i data-lucide="clipboard-list" class="w-10 h-10 mx-auto mb-3 opacity-40"></i>
+            <p class="font-semibold text-white">No participant records to display yet.</p>
+            <p class="text-sm mt-1">Admin-added registrations and payment status will appear here.</p>
+          </div>
+        `;
+      } else {
+        wrapper.innerHTML = `
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-sm">
+              <thead class="bg-white/[0.04] text-xs uppercase tracking-wider text-zinc-400 border-b border-white/10">
+                <tr>
+                  <th class="px-5 py-3.5">#</th>
+                  <th class="px-5 py-3.5">Participant Name</th>
+                  <th class="px-5 py-3.5">Registration Status</th>
+                  <th class="px-5 py-3.5">Payment Status</th>
+                  <th class="px-5 py-3.5">Note</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-white/5">
+                ${rows
+                  .map(
+                    (r, idx) => `
+                  <tr class="hover:bg-white/[0.03] transition-colors">
+                    <td class="px-5 py-4 text-zinc-500 font-mono text-xs">${idx + 1}</td>
+                    <td class="px-5 py-4 font-semibold text-white">${escapeHtml(r.participantName)}</td>
+                    <td class="px-5 py-4">
+                      <span class="inline-flex px-2.5 py-1 rounded-full text-xs font-semibold ${getRegBadgeClasses(r.registrationStatus)}">${escapeHtml(r.registrationStatus)}</span>
+                    </td>
+                    <td class="px-5 py-4">
+                      <span class="inline-flex px-2.5 py-1 rounded-full text-xs font-semibold ${getPaymentBadgeClasses(r.paymentStatus)}">${escapeHtml(r.paymentStatus)}</span>
+                    </td>
+                    <td class="px-5 py-4 text-zinc-400 text-xs">${escapeHtml(r.notes || '—')}</td>
+                  </tr>`
+                  )
+                  .join('')}
+              </tbody>
+            </table>
+          </div>
+        `;
+      }
+      refreshIcons();
     }
 
     function renderAdminLoginView() {
@@ -1501,7 +1537,7 @@ NOTIFY pgrst, 'reload schema';`;
               <i data-lucide="shield-check" class="w-7 h-7 text-white"></i>
             </div>
             <h2 class="text-2xl font-extrabold text-center text-white mb-1">Admin Console</h2>
-            <p class="text-sm text-center text-zinc-400 mb-6">Protected login. Enter your admin credentials to manage the event.</p>
+            <p class="text-sm text-center text-zinc-400 mb-6">Protected login. Enter your admin credentials to manage registrations and payments.</p>
             <div id="login-error" class="hidden mb-4 p-3 rounded-xl bg-rose-500/15 border border-rose-500/30 text-xs text-rose-300 text-center"></div>
             <form onsubmit="handleAdminLogin(event)" class="space-y-4">
               <div>
@@ -1525,13 +1561,13 @@ NOTIFY pgrst, 'reload schema';`;
     }
 
     function renderAdminDashboardView() {
-      const totalStudents = state.students.length;
-      const fullyPaidCount = state.students.filter((s) => s.paymentStatus === 'Fully Paid').length;
-      const totalReceived = state.students.reduce((sum, s) => sum + (Number(s.amountReceived) || 0), 0);
-      const totalRemaining = state.students.reduce((sum, s) => sum + (Number(s.remainingBalance) || 0), 0);
+      const totalCount = state.registrations.length;
+      const doneCount = state.registrations.filter((r) => r.paymentStatus === 'Done').length;
+      const notDoneCount = state.registrations.filter((r) => r.paymentStatus !== 'Done').length;
+      const registeredCount = state.registrations.filter((r) => r.registrationStatus === 'Registered').length;
 
       const tabs = [
-        { id: 'overview', label: 'Overview', icon: 'users' },
+        { id: 'overview', label: 'Registrations', icon: 'users' },
         { id: 'settings', label: 'Site & Password', icon: 'sliders-horizontal' },
         { id: 'gallery', label: 'Gallery', icon: 'image' },
         { id: 'feedback', label: 'Feedback', icon: 'message-square' },
@@ -1543,29 +1579,27 @@ NOTIFY pgrst, 'reload schema';`;
         tabContent = `
           <div class="space-y-8 animate-fade-in">
             <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
-              ${renderKpiCard('Total Registered', totalStudents, 'users', 'violet')}
-              ${renderKpiCard('Fully Paid', fullyPaidCount, 'check-circle-2', 'emerald')}
-              ${renderKpiCard('Total Received', formatCurrency(totalReceived), 'indian-rupee', 'blue')}
-              ${renderKpiCard('Pending Balance', formatCurrency(totalRemaining), 'alert-circle', 'rose')}
+              ${renderKpiCard('Total Entries', totalCount, 'users', 'violet')}
+              ${renderKpiCard('Registered', registeredCount, 'user-check', 'blue')}
+              ${renderKpiCard('Payment Done', doneCount, 'check-circle-2', 'emerald')}
+              ${renderKpiCard('Payment Not Done', notDoneCount, 'x-circle', 'rose')}
             </div>
 
             <div class="flex flex-col md:flex-row gap-3 justify-between items-stretch md:items-center">
               <div class="flex flex-col sm:flex-row gap-3 flex-1">
                 <div class="relative flex-1 max-w-md">
                   <i data-lucide="search" class="w-4 h-4 text-zinc-500 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
-                  <input type="text" value="${escapeHtml(state.searchQuery)}" oninput="handleSearchChange(this.value)" placeholder="Search by name, phone, or booking ID..." class="w-full pl-10 pr-4 py-2.5 rounded-xl bg-white/5 border border-white/10 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-violet-500" />
+                  <input type="text" value="${escapeHtml(state.adminSearchQuery)}" oninput="handleAdminSearchChange(this.value)" placeholder="Search name, phone, or notes..." class="w-full pl-10 pr-4 py-2.5 rounded-xl bg-white/5 border border-white/10 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-violet-500" />
                 </div>
-                <select onchange="handleStatusFilterChange(this.value)" class="px-4 py-2.5 rounded-xl bg-[#0B0B14] border border-white/10 text-sm text-white focus:outline-none focus:border-violet-500">
-                  <option value="All" ${state.statusFilter === 'All' ? 'selected' : ''}>All Statuses</option>
-                  <option value="Pending" ${state.statusFilter === 'Pending' ? 'selected' : ''}>Pending</option>
-                  <option value="Token Paid" ${state.statusFilter === 'Token Paid' ? 'selected' : ''}>Token Paid</option>
-                  <option value="Partially Paid" ${state.statusFilter === 'Partially Paid' ? 'selected' : ''}>Partially Paid</option>
-                  <option value="Fully Paid" ${state.statusFilter === 'Fully Paid' ? 'selected' : ''}>Fully Paid</option>
+                <select onchange="handleAdminPaymentFilterChange(this.value)" class="px-4 py-2.5 rounded-xl bg-[#0B0B14] border border-white/10 text-sm text-white focus:outline-none focus:border-violet-500">
+                  <option value="All" ${state.adminPaymentFilter === 'All' ? 'selected' : ''}>All Payments</option>
+                  <option value="Done" ${state.adminPaymentFilter === 'Done' ? 'selected' : ''}>Done</option>
+                  <option value="Not Done" ${state.adminPaymentFilter === 'Not Done' ? 'selected' : ''}>Not Done</option>
                 </select>
               </div>
               <div class="flex items-center gap-2">
-                <button onclick="openRegisterModal()" class="px-4 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-sm font-semibold flex items-center gap-2">
-                  <i data-lucide="plus" class="w-4 h-4"></i> Add Student
+                <button onclick="openAddRegistrationModal()" class="px-4 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-sm font-semibold flex items-center gap-2">
+                  <i data-lucide="user-plus" class="w-4 h-4"></i> Add Registration
                 </button>
                 <button onclick="handleExportCSV()" class="px-4 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-zinc-200 text-sm font-semibold flex items-center gap-2">
                   <i data-lucide="file-spreadsheet" class="w-4 h-4 text-emerald-400"></i> Export CSV
@@ -1573,7 +1607,7 @@ NOTIFY pgrst, 'reload schema';`;
               </div>
             </div>
 
-            <div id="students-table-wrapper" class="rounded-3xl glass-card overflow-hidden"></div>
+            <div id="admin-registrations-table-wrapper" class="rounded-3xl glass-card overflow-hidden"></div>
           </div>
         `;
       } else if (state.adminTab === 'settings') {
@@ -1677,8 +1711,8 @@ NOTIFY pgrst, 'reload schema';`;
 
               <div class="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 border-t border-white/10">
                 <div>
-                  <label class="block text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-1.5">Register Button Label</label>
-                  <input id="cfg-registerBtnText" type="text" value="${escapeHtml(cfg.registerBtnText)}" class="w-full px-4 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-sm focus:outline-none focus:border-violet-500" />
+                  <label class="block text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-1.5">Status Button Label</label>
+                  <input id="cfg-statusBtnText" type="text" value="${escapeHtml(cfg.statusBtnText)}" class="w-full px-4 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-sm focus:outline-none focus:border-violet-500" />
                 </div>
                 <div>
                   <label class="block text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-1.5">Gallery Button Label</label>
@@ -1875,16 +1909,16 @@ NOTIFY pgrst, 'reload schema';`;
       `;
     }
 
-    function renderStudentsTableBody() {
-      const wrapper = document.getElementById('students-table-wrapper');
+    function renderAdminRegistrationsTable() {
+      const wrapper = document.getElementById('admin-registrations-table-wrapper');
       if (!wrapper) return;
-      const rows = getFilteredStudents();
+      const rows = getFilteredAdminRegistrations();
       if (rows.length === 0) {
         wrapper.innerHTML = `
           <div class="p-14 text-center text-zinc-400">
             <i data-lucide="users" class="w-10 h-10 mx-auto mb-3 opacity-40"></i>
-            <p class="font-semibold text-white">No student records found.</p>
-            <p class="text-sm mt-1">New registrations will appear here automatically.</p>
+            <p class="font-semibold text-white">No registrations added yet.</p>
+            <p class="text-sm mt-1">Click &ldquo;Add Registration&rdquo; to add a participant and set payment status.</p>
           </div>
         `;
       } else {
@@ -1893,36 +1927,35 @@ NOTIFY pgrst, 'reload schema';`;
             <table class="w-full text-left text-sm">
               <thead class="bg-white/[0.04] text-xs uppercase tracking-wider text-zinc-400 border-b border-white/10">
                 <tr>
-                  <th class="px-5 py-3.5">Booking ID</th>
-                  <th class="px-5 py-3.5">Student</th>
+                  <th class="px-5 py-3.5">Participant Name</th>
                   <th class="px-5 py-3.5">Phone</th>
-                  <th class="px-5 py-3.5">Status</th>
-                  <th class="px-5 py-3.5">Received</th>
-                  <th class="px-5 py-3.5">Remaining</th>
+                  <th class="px-5 py-3.5">Registration Status</th>
+                  <th class="px-5 py-3.5">Payment Status</th>
+                  <th class="px-5 py-3.5">Notes</th>
                   <th class="px-5 py-3.5 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-white/5">
                 ${rows
                   .map(
-                    (s) => `
+                    (r) => `
                   <tr class="hover:bg-white/[0.03] transition-colors">
-                    <td class="px-5 py-4 font-mono text-xs text-violet-300">${escapeHtml(s.bookingId)}</td>
+                    <td class="px-5 py-4 font-semibold text-white">${escapeHtml(r.participantName)}</td>
+                    <td class="px-5 py-4 text-zinc-300 font-mono text-xs">${escapeHtml(r.phone || '—')}</td>
                     <td class="px-5 py-4">
-                      <div class="font-semibold text-white">${escapeHtml(s.fullName)}</div>
-                      <div class="text-xs text-zinc-500">${escapeHtml(s.college || '—')}</div>
+                      <span class="inline-flex px-2.5 py-1 rounded-full text-xs font-semibold ${getRegBadgeClasses(r.registrationStatus)}">${escapeHtml(r.registrationStatus)}</span>
                     </td>
-                    <td class="px-5 py-4 text-zinc-300">${escapeHtml(s.phone)}</td>
                     <td class="px-5 py-4">
-                      <span class="inline-flex px-2.5 py-1 rounded-full text-xs font-semibold ${getStatusBadgeClasses(s.paymentStatus)}">${s.paymentStatus}</span>
+                      <button onclick="quickTogglePaymentStatus('${r.id}', '${r.paymentStatus}')" title="Click to toggle Done / Not Done" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold cursor-pointer transition-transform active:scale-95 ${getPaymentBadgeClasses(r.paymentStatus)}">
+                        <span>${escapeHtml(r.paymentStatus)}</span>
+                        <i data-lucide="repeat" class="w-3 h-3 opacity-75"></i>
+                      </button>
                     </td>
-                    <td class="px-5 py-4 text-emerald-400 font-medium">${formatCurrency(s.amountReceived)}</td>
-                    <td class="px-5 py-4 text-rose-400 font-medium">${formatCurrency(s.remainingBalance)}</td>
+                    <td class="px-5 py-4 text-zinc-400 text-xs">${escapeHtml(r.notes || '—')}</td>
                     <td class="px-5 py-4">
                       <div class="flex items-center justify-end gap-1.5">
-                        <button onclick="openViewStudentModal('${s.id}')" class="p-2 rounded-lg hover:bg-white/10 text-zinc-400 hover:text-white" title="View"><i data-lucide="eye" class="w-4 h-4"></i></button>
-                        <button onclick="openPaymentModal('${s.id}')" class="p-2 rounded-lg hover:bg-emerald-500/20 text-zinc-400 hover:text-emerald-400" title="Update Payment"><i data-lucide="credit-card" class="w-4 h-4"></i></button>
-                        <button onclick="openDeleteStudentModal('${s.id}')" class="p-2 rounded-lg hover:bg-rose-500/20 text-zinc-400 hover:text-rose-400" title="Delete"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                        <button onclick="openEditRegistrationModal('${r.id}')" class="p-2 rounded-lg hover:bg-emerald-500/20 text-zinc-400 hover:text-emerald-400" title="Edit Registration / Payment"><i data-lucide="square-pen" class="w-4 h-4"></i></button>
+                        <button onclick="openDeleteRegistrationModal('${r.id}')" class="p-2 rounded-lg hover:bg-rose-500/20 text-zinc-400 hover:text-rose-400" title="Delete"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
                       </div>
                     </td>
                   </tr>`
@@ -1943,131 +1976,98 @@ NOTIFY pgrst, 'reload schema';`;
         return;
       }
 
-      if (state.modal === 'register') {
-        const s = state.registrationSuccess;
+      if (state.modal === 'add-registration') {
         root.innerHTML = `
           <div class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-            <div class="w-full max-w-md p-6 sm:p-8 rounded-3xl bg-[#0B0B14] border border-white/15 shadow-2xl animate-fade-in">
-              <div class="flex items-center justify-between mb-5">
-                <h3 class="text-xl font-extrabold text-white">${s ? 'Spot Reserved!' : `Register for ${escapeHtml(state.siteConfig.brandName)}`}</h3>
-                <button onclick="closeModal()" class="text-zinc-400 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
-              </div>
-              ${
-                s
-                  ? `<div class="text-center space-y-4">
-                      <div class="w-16 h-16 mx-auto rounded-full bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center">
-                        <i data-lucide="check-circle-2" class="w-8 h-8 text-emerald-400"></i>
-                      </div>
-                      <p class="text-sm text-zinc-300">Save your Booking ID below. Our team will verify your payment shortly.</p>
-                      <div class="p-4 rounded-2xl bg-black/50 border border-violet-500/40 flex items-center justify-between">
-                        <span class="font-mono text-xl font-bold text-violet-300 tracking-wider">${s.bookingId}</span>
-                        <button onclick="copyTextToClipboard('${s.bookingId}', () => showToast('Booking ID copied!', 'success'))" class="p-2 rounded-lg bg-white/10 hover:bg-white/20 text-white">
-                          <i data-lucide="copy" class="w-4 h-4"></i>
-                        </button>
-                      </div>
-                      <button onclick="closeModal()" class="w-full py-3 rounded-xl bg-violet-600 hover:bg-violet-500 text-white font-bold">Done</button>
-                    </div>`
-                  : `<form onsubmit="handleRegisterSubmit(event)" class="space-y-4">
-                      <div id="reg-error" class="hidden p-3 rounded-xl bg-rose-500/15 border border-rose-500/30 text-xs text-rose-300"></div>
-                      <input id="reg-name" type="text" required placeholder="Full Name *" class="w-full px-4 py-3 rounded-xl bg-black/40 border border-white/10 text-white placeholder-zinc-500 focus:outline-none focus:border-violet-500" />
-                      <input id="reg-phone" type="tel" required placeholder="Phone Number (10 digits) *" class="w-full px-4 py-3 rounded-xl bg-black/40 border border-white/10 text-white placeholder-zinc-500 focus:outline-none focus:border-violet-500" />
-                      <input id="reg-college" type="text" placeholder="College / Organization" class="w-full px-4 py-3 rounded-xl bg-black/40 border border-white/10 text-white placeholder-zinc-500 focus:outline-none focus:border-violet-500" />
-                      <input id="reg-email" type="email" placeholder="Email Address (optional)" class="w-full px-4 py-3 rounded-xl bg-black/40 border border-white/10 text-white placeholder-zinc-500 focus:outline-none focus:border-violet-500" />
-                      <button type="submit" class="w-full py-3.5 rounded-xl bg-gradient-to-r from-violet-600 to-blue-600 hover:from-violet-500 hover:to-blue-500 text-white font-bold">Generate Booking ID</button>
-                    </form>`
-              }
-            </div>
-          </div>
-        `;
-      } else if (state.modal === 'payment' && state.selectedStudent) {
-        const s = state.selectedStudent;
-        root.innerHTML = `
-          <div class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-            <form onsubmit="handlePaymentSave(event)" class="w-full max-w-md p-6 rounded-3xl bg-[#0B0B14] border border-white/15 shadow-2xl space-y-4 animate-fade-in">
+            <form onsubmit="handleAddRegistrationSubmit(event)" class="w-full max-w-md p-6 sm:p-8 rounded-3xl bg-[#0B0B14] border border-white/15 shadow-2xl space-y-4 animate-fade-in">
               <div class="flex items-center justify-between">
-                <h3 class="text-lg font-bold text-white">Update Payment — ${escapeHtml(s.fullName)}</h3>
+                <h3 class="text-xl font-extrabold text-white">Add Registration (Admin)</h3>
                 <button type="button" onclick="closeModal()" class="text-zinc-400 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
               </div>
-              <div class="grid grid-cols-2 gap-3">
-                <div>
-                  <label class="text-xs text-zinc-400">Total Fee (₹)</label>
-                  <input id="pay-total-fee" type="number" min="0" value="${s.totalFee || 0}" oninput="updatePaymentRemainingPreview()" class="w-full mt-1 px-3 py-2 rounded-xl bg-black/40 border border-white/10 text-white" />
-                </div>
-                <div>
-                  <label class="text-xs text-zinc-400">Token Amount (₹)</label>
-                  <input id="pay-token" type="number" min="0" value="${s.tokenAmount || 0}" class="w-full mt-1 px-3 py-2 rounded-xl bg-black/40 border border-white/10 text-white" />
-                </div>
-                <div>
-                  <label class="text-xs text-zinc-400">Amount Received (₹)</label>
-                  <input id="pay-received" type="number" min="0" value="${s.amountReceived || 0}" oninput="updatePaymentRemainingPreview()" class="w-full mt-1 px-3 py-2 rounded-xl bg-black/40 border border-white/10 text-white" />
-                </div>
-                <div>
-                  <label class="text-xs text-zinc-400">Remaining</label>
-                  <div id="pay-remaining-preview" class="mt-1 px-3 py-2 rounded-xl bg-white/5 border border-white/10 text-rose-400 font-semibold">${formatCurrency(s.remainingBalance)}</div>
-                </div>
+              <div id="add-reg-error" class="hidden p-3 rounded-xl bg-rose-500/15 border border-rose-500/30 text-xs text-rose-300"></div>
+              <div>
+                <label class="block text-xs text-zinc-400 mb-1">Participant Name *</label>
+                <input id="add-reg-name" type="text" required placeholder="e.g. Rohan Verma" class="w-full px-4 py-3 rounded-xl bg-black/40 border border-white/10 text-white placeholder-zinc-500 focus:outline-none focus:border-violet-500" />
+              </div>
+              <div>
+                <label class="block text-xs text-zinc-400 mb-1">Phone (Admin Reference)</label>
+                <input id="add-reg-phone" type="text" placeholder="Optional phone number" class="w-full px-4 py-3 rounded-xl bg-black/40 border border-white/10 text-white placeholder-zinc-500 focus:outline-none focus:border-violet-500" />
               </div>
               <div class="grid grid-cols-2 gap-3">
                 <div>
-                  <label class="text-xs text-zinc-400">Status</label>
-                  <select id="pay-status" class="w-full mt-1 px-3 py-2 rounded-xl bg-[#0B0B14] border border-white/10 text-white">
-                    <option ${s.paymentStatus === 'Pending' ? 'selected' : ''}>Pending</option>
-                    <option ${s.paymentStatus === 'Token Paid' ? 'selected' : ''}>Token Paid</option>
-                    <option ${s.paymentStatus === 'Partially Paid' ? 'selected' : ''}>Partially Paid</option>
-                    <option ${s.paymentStatus === 'Fully Paid' ? 'selected' : ''}>Fully Paid</option>
+                  <label class="block text-xs text-zinc-400 mb-1">Registration Status</label>
+                  <select id="add-reg-status" class="w-full px-3 py-2.5 rounded-xl bg-[#0B0B14] border border-white/10 text-white text-sm focus:outline-none focus:border-violet-500">
+                    <option value="Registered" selected>Registered</option>
+                    <option value="Pending">Pending</option>
                   </select>
                 </div>
                 <div>
-                  <label class="text-xs text-zinc-400">Method</label>
-                  <select id="pay-method" class="w-full mt-1 px-3 py-2 rounded-xl bg-[#0B0B14] border border-white/10 text-white">
-                    <option ${s.paymentMethod === 'UPI' ? 'selected' : ''}>UPI</option>
-                    <option ${s.paymentMethod === 'Cash' ? 'selected' : ''}>Cash</option>
-                    <option ${s.paymentMethod === 'Bank Transfer' ? 'selected' : ''}>Bank Transfer</option>
+                  <label class="block text-xs text-zinc-400 mb-1">Payment Status</label>
+                  <select id="add-reg-payment" class="w-full px-3 py-2.5 rounded-xl bg-[#0B0B14] border border-white/10 text-white text-sm focus:outline-none focus:border-violet-500">
+                    <option value="Not Done" selected>Not Done</option>
+                    <option value="Done">Done</option>
                   </select>
                 </div>
               </div>
-              <div class="grid grid-cols-2 gap-3">
-                <input id="pay-txid" type="text" placeholder="Transaction ID" value="${escapeHtml(s.transactionId || '')}" class="px-3 py-2 rounded-xl bg-black/40 border border-white/10 text-white text-sm" />
-                <input id="pay-date" type="date" value="${s.paymentDate || new Date().toISOString().slice(0, 10)}" class="px-3 py-2 rounded-xl bg-black/40 border border-white/10 text-white text-sm" />
+              <div>
+                <label class="block text-xs text-zinc-400 mb-1">Public Status Note (Optional)</label>
+                <input id="add-reg-notes" type="text" placeholder="e.g. VIP Pass / Counter Paid" class="w-full px-4 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white placeholder-zinc-500 focus:outline-none focus:border-violet-500 text-sm" />
               </div>
-              <button type="submit" class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold">Save Payment</button>
+              <button type="submit" class="w-full py-3.5 rounded-xl bg-gradient-to-r from-violet-600 to-blue-600 hover:from-violet-500 hover:to-blue-500 text-white font-bold">Save Registration</button>
             </form>
           </div>
         `;
-      } else if (state.modal === 'view-student' && state.selectedStudent) {
-        const s = state.selectedStudent;
-        const rows = [
-          ['Booking ID', s.bookingId], ['Full Name', s.fullName], ['Phone', s.phone],
-          ['College', s.college || '—'], ['Email', s.email || '—'], ['Status', s.paymentStatus],
-          ['Total Fee', formatCurrency(s.totalFee)], ['Amount Received', formatCurrency(s.amountReceived)],
-          ['Remaining Balance', formatCurrency(s.remainingBalance)], ['Method', s.paymentMethod || '—'],
-          ['Transaction ID', s.transactionId || '—'],
-        ];
+      } else if (state.modal === 'edit-registration' && state.selectedRegistration) {
+        const r = state.selectedRegistration;
         root.innerHTML = `
-          <div class="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-            <div class="w-full max-w-md p-6 rounded-3xl bg-[#0B0B14] border border-white/15 shadow-2xl animate-fade-in">
-              <div class="flex items-center justify-between mb-4">
-                <h3 class="text-lg font-bold text-white">Student Details</h3>
-                <button onclick="closeModal()" class="text-zinc-400 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
+          <div class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+            <form onsubmit="handleEditRegistrationSubmit(event)" class="w-full max-w-md p-6 sm:p-8 rounded-3xl bg-[#0B0B14] border border-white/15 shadow-2xl space-y-4 animate-fade-in">
+              <div class="flex items-center justify-between">
+                <h3 class="text-lg font-extrabold text-white">Update Status — ${escapeHtml(r.participantName)}</h3>
+                <button type="button" onclick="closeModal()" class="text-zinc-400 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
               </div>
-              <div class="space-y-2.5 text-sm">
-                ${rows.map(([k, v]) => `
-                  <div class="flex justify-between gap-4 py-1.5 border-b border-white/5 last:border-0">
-                    <span class="text-zinc-500">${k}</span>
-                    <span class="text-white font-medium text-right">${escapeHtml(v)}</span>
-                  </div>`).join('')}
+              <div>
+                <label class="block text-xs text-zinc-400 mb-1">Participant Name *</label>
+                <input id="edit-reg-name" type="text" required value="${escapeHtml(r.participantName)}" class="w-full px-4 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-sm focus:outline-none focus:border-violet-500" />
               </div>
-            </div>
+              <div>
+                <label class="block text-xs text-zinc-400 mb-1">Phone</label>
+                <input id="edit-reg-phone" type="text" value="${escapeHtml(r.phone || '')}" class="w-full px-4 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-sm focus:outline-none focus:border-violet-500" />
+              </div>
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs text-zinc-400 mb-1">Registration Status</label>
+                  <select id="edit-reg-status" class="w-full px-3 py-2.5 rounded-xl bg-[#0B0B14] border border-white/10 text-white text-sm focus:outline-none focus:border-violet-500">
+                    <option value="Registered" ${r.registrationStatus === 'Registered' ? 'selected' : ''}>Registered</option>
+                    <option value="Pending" ${r.registrationStatus === 'Pending' ? 'selected' : ''}>Pending</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-xs text-zinc-400 mb-1">Payment Status</label>
+                  <select id="edit-reg-payment" class="w-full px-3 py-2.5 rounded-xl bg-[#0B0B14] border border-white/10 text-white text-sm focus:outline-none focus:border-violet-500">
+                    <option value="Done" ${r.paymentStatus === 'Done' ? 'selected' : ''}>Done</option>
+                    <option value="Not Done" ${r.paymentStatus === 'Not Done' ? 'selected' : ''}>Not Done</option>
+                  </select>
+                </div>
+              </div>
+              <div>
+                <label class="block text-xs text-zinc-400 mb-1">Public Status Note</label>
+                <input id="edit-reg-notes" type="text" value="${escapeHtml(r.notes || '')}" class="w-full px-4 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-sm focus:outline-none focus:border-violet-500" />
+              </div>
+              <button type="submit" class="w-full py-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold">Save Changes</button>
+            </form>
           </div>
         `;
-      } else if (state.modal === 'delete-student' && state.selectedStudent) {
+      } else if (state.modal === 'delete-registration' && state.selectedRegistration) {
+        const r = state.selectedRegistration;
         root.innerHTML = `
           <div class="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
             <div class="w-full max-w-sm p-6 rounded-3xl bg-[#0B0B14] border border-white/15 shadow-2xl animate-fade-in">
-              <h3 class="text-lg font-bold text-white mb-2">Delete Student?</h3>
-              <p class="text-sm text-zinc-400 mb-6">Remove ${escapeHtml(state.selectedStudent.fullName)} (${escapeHtml(state.selectedStudent.bookingId)})? This cannot be undone.</p>
+              <h3 class="text-lg font-bold text-white mb-2">Delete Registration?</h3>
+              <p class="text-sm text-zinc-400 mb-6">Remove <span class="text-white font-semibold">${escapeHtml(r.participantName)}</span> from the status list? This cannot be undone.</p>
               <div class="flex gap-3 justify-end">
                 <button onclick="closeModal()" class="px-4 py-2 rounded-xl bg-white/5 text-sm text-zinc-300 hover:bg-white/10">Cancel</button>
-                <button onclick="confirmDeleteStudent()" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-sm font-semibold text-white">Delete</button>
+                <button onclick="confirmDeleteRegistration()" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-sm font-semibold text-white">Delete</button>
               </div>
             </div>
           </div>
@@ -2107,13 +2107,14 @@ NOTIFY pgrst, 'reload schema';`;
       if (state.activeView === 'home') {
         root.innerHTML = renderHomeView();
         startCountdown();
+        renderPublicStatusList();
       } else if (state.activeView === 'admin-login') {
         if (countdownInterval) clearInterval(countdownInterval);
         root.innerHTML = renderAdminLoginView();
       } else if (state.activeView === 'admin-dashboard' && state.isAdminAuth) {
         if (countdownInterval) clearInterval(countdownInterval);
         root.innerHTML = renderAdminDashboardView();
-        if (state.adminTab === 'overview') renderStudentsTableBody();
+        if (state.adminTab === 'overview') renderAdminRegistrationsTable();
       }
       refreshIcons();
     }
