@@ -24,7 +24,6 @@
     };
   </script>
   <style>
-    /* Ambient grid & subtle scrollbars */
     body {
       background-color: #05050A;
       color: #ffffff;
@@ -32,9 +31,18 @@
     }
     .ambient-grid {
       background-image:
-        linear-gradient(rgba(255,255,255,0.14) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(255,255,255,0.14) 1px, transparent 1px);
+        linear-gradient(rgba(255,255,255,0.12) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,0.12) 1px, transparent 1px);
       background-size: 48px 48px;
+    }
+    .glass-card {
+      background: rgba(255, 255, 255, 0.035);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid rgba(255, 255, 255, 0.09);
+    }
+    .glass-card:hover {
+      border-color: rgba(139, 92, 246, 0.35);
     }
     ::-webkit-scrollbar {
       width: 8px;
@@ -48,14 +56,14 @@
       border-radius: 9999px;
     }
     ::-webkit-scrollbar-thumb:hover {
-      background: rgba(139, 92, 246, 0.6);
+      background: rgba(139, 92, 246, 0.65);
     }
     @keyframes fadeIn {
-      from { opacity: 0; transform: translateY(6px); }
+      from { opacity: 0; transform: translateY(8px); }
       to { opacity: 1; transform: translateY(0); }
     }
     .animate-fade-in {
-      animation: fadeIn 0.25s ease-out forwards;
+      animation: fadeIn 0.3s ease-out forwards;
     }
   </style>
 </head>
@@ -63,10 +71,10 @@
 
   <!-- Ambient Radial Nightclub Glows & Grid Overlay -->
   <div class="fixed inset-0 pointer-events-none overflow-hidden z-0">
-    <div class="absolute -top-40 -left-40 w-[520px] h-[520px] rounded-full bg-purple-600/20 blur-[130px] animate-pulse"></div>
-    <div class="absolute top-[28%] -right-40 w-[480px] h-[480px] rounded-full bg-blue-600/15 blur-[130px]"></div>
-    <div class="absolute bottom-[-160px] left-[25%] w-[600px] h-[600px] rounded-full bg-violet-700/15 blur-[150px]"></div>
-    <div class="absolute inset-0 opacity-[0.028] ambient-grid"></div>
+    <div class="absolute -top-40 -left-40 w-[560px] h-[560px] rounded-full bg-purple-600/20 blur-[140px] animate-pulse"></div>
+    <div class="absolute top-[25%] -right-40 w-[500px] h-[500px] rounded-full bg-blue-600/15 blur-[140px]"></div>
+    <div class="absolute bottom-[-160px] left-[25%] w-[620px] h-[620px] rounded-full bg-fuchsia-700/15 blur-[150px]"></div>
+    <div class="absolute inset-0 opacity-[0.03] ambient-grid"></div>
   </div>
 
   <!-- Toast Notifications Container -->
@@ -92,6 +100,7 @@
       <!-- Desktop Nav -->
       <nav class="hidden md:flex items-center gap-7 text-sm font-medium text-zinc-300">
         <button onclick="scrollToSection('home')" class="hover:text-white transition-colors">Home</button>
+        <button onclick="scrollToSection('highlights')" class="hover:text-white transition-colors">Highlights</button>
         <button onclick="openRegisterModal()" class="text-violet-400 hover:text-violet-300 font-semibold transition-colors">Register</button>
         <button onclick="scrollToSection('gallery')" class="hover:text-white transition-colors">Gallery</button>
         <button onclick="scrollToSection('feedback')" class="hover:text-white transition-colors">Feedback</button>
@@ -128,6 +137,7 @@
       heroLine2: 'END HERE.',
       heroDescription: "Register now to reserve your spot at Bhopal's premier after-party. Receive your unique Booking ID instantly while payments and passes are securely verified by the event team.",
       date: 'Saturday, Dec 26, 2026',
+      targetDateISO: '2026-12-26T22:30:00',
       time: '10:30 PM – 04:00 AM',
       venue: 'Skyline Vault Rooftop, Bhopal',
       registerBtnText: 'Register Now',
@@ -144,24 +154,21 @@
       feedback: 'aura_empty_feedback',
       gallery: 'aura_empty_gallery',
       siteConfig: 'aura_site_config',
+      adminCreds: 'aura_admin_creds',
     };
 
-    const STORAGE_KEYS = {
-      students: 'aura_empty_students',
-      feedback: 'aura_empty_feedback',
-      gallery: 'aura_empty_gallery',
+    const DEFAULT_ADMIN_CREDS = {
+      email: 'admin@afterparty.in',
+      password: 'admin123',
     };
 
     const ENV_SNIPPET = `# .env.local (Frontend - safe to expose anon key with RLS)
-VITE_SUPABASE_URL=https://drwbdaenxebstlueykpd.supabase.co
-VITE_SUPABASE_ANON_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRyd2JkYWVueGVic3RsdWV5a3BkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc1NzY1NzgsImV4cCI6MjExMzE1MjU3OH0.w3MOjT3oKJxZ0GEbYBQT3ntc4lNPOZpiFnMFfEGSMGM
+VITE_SUPABASE_URL=https://qkgcqsfzkltexrxpxiqy.supabase.co/rest/v1/
+VITE_SUPABASE_ANON_KEY=your-public-anon-key-here
 
 # NEVER expose SUPABASE_SERVICE_ROLE_KEY in frontend code!`;
 
     const SUPABASE_SQL_SCHEMA = `-- AURA AFTER - Production Supabase PostgreSQL Schema, RLS & Realtime
--- Run this entire script in your Supabase SQL Editor
-
--- 1. ADMIN PROFILES (Links to Supabase Auth users)
 CREATE TABLE IF NOT EXISTS public.admin_profiles (
   id UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
   email TEXT UNIQUE NOT NULL,
@@ -169,31 +176,16 @@ CREATE TABLE IF NOT EXISTS public.admin_profiles (
   created_at TIMESTAMPTZ DEFAULT now()
 );
 
--- 2. EVENTS TABLE
-CREATE TABLE IF NOT EXISTS public.events (
-  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  name TEXT NOT NULL,
-  tagline TEXT,
-  event_date TIMESTAMPTZ NOT NULL,
-  venue TEXT NOT NULL,
-  is_active BOOLEAN DEFAULT true,
-  created_at TIMESTAMPTZ DEFAULT now()
-);
-
--- 3. STUDENTS TABLE
 CREATE TABLE IF NOT EXISTS public.students (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  event_id UUID REFERENCES public.events(id) ON DELETE SET NULL,
   booking_id TEXT UNIQUE NOT NULL,
   full_name TEXT NOT NULL,
   phone TEXT UNIQUE NOT NULL,
   college TEXT,
   email TEXT,
-  registration_date TIMESTAMPTZ DEFAULT now(),
-  created_at TIMESTAMPTZ DEFAULT now()
+  registration_date TIMESTAMPTZ DEFAULT now()
 );
 
--- 4. PAYMENTS TABLE (Admin-Controlled Only)
 CREATE TABLE IF NOT EXISTS public.payments (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   student_id UUID UNIQUE NOT NULL REFERENCES public.students(id) ON DELETE CASCADE,
@@ -204,78 +196,18 @@ CREATE TABLE IF NOT EXISTS public.payments (
   payment_method TEXT CHECK (payment_method IN ('UPI', 'Cash', 'Bank Transfer')),
   transaction_id TEXT,
   payment_date DATE,
-  payment_status TEXT NOT NULL DEFAULT 'Pending' CHECK (payment_status IN ('Pending', 'Token Paid', 'Partially Paid', 'Fully Paid')),
-  updated_at TIMESTAMPTZ DEFAULT now()
-);
-
--- 5. GALLERY TABLE
-CREATE TABLE IF NOT EXISTS public.gallery (
-  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  event_id UUID REFERENCES public.events(id) ON DELETE SET NULL,
-  image_url TEXT NOT NULL,
-  caption TEXT NOT NULL,
-  event_name TEXT NOT NULL,
-  uploaded_by UUID REFERENCES auth.users(id),
-  created_at TIMESTAMPTZ DEFAULT now()
-);
-
--- 6. FEEDBACK TABLE
-CREATE TABLE IF NOT EXISTS public.feedback (
-  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  student_name TEXT NOT NULL,
-  rating INTEGER NOT NULL CHECK (rating >= 1 AND rating <= 5),
-  comment TEXT NOT NULL,
-  photo_url TEXT,
-  status TEXT NOT NULL DEFAULT 'Pending' CHECK (status IN ('Pending', 'Approved', 'Rejected')),
-  created_at TIMESTAMPTZ DEFAULT now()
-);
-
--- HELPER FUNCTION TO VERIFY ADMIN ROLE
-CREATE OR REPLACE FUNCTION public.is_admin()
-RETURNS BOOLEAN AS $$
-  SELECT EXISTS (
-    SELECT 1 FROM public.admin_profiles WHERE id = auth.uid()
-  );
-$$ LANGUAGE sql SECURITY DEFINER STABLE;
-
--- ENABLE ROW LEVEL SECURITY (RLS) ON EVERY TABLE
-ALTER TABLE public.admin_profiles ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.events ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.students ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.payments ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.gallery ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.feedback ENABLE ROW LEVEL SECURITY;
-
--- PUBLIC POLICIES (Anonymous Visitors / Students)
-CREATE POLICY "Public can view active events" ON public.events FOR SELECT USING (is_active = true);
-CREATE POLICY "Public can submit registration" ON public.students FOR INSERT WITH CHECK (true);
-CREATE POLICY "Public can view gallery" ON public.gallery FOR SELECT USING (true);
-CREATE POLICY "Public can view approved feedback" ON public.feedback FOR SELECT USING (status = 'Approved');
-CREATE POLICY "Public can submit feedback" ON public.feedback FOR INSERT WITH CHECK (status = 'Pending');
-
--- ADMIN-ONLY POLICIES (Strict Server-Side Role Check)
-CREATE POLICY "Admins can view own profile" ON public.admin_profiles FOR SELECT USING (auth.uid() = id);
-CREATE POLICY "Admins full access events" ON public.events FOR ALL USING (public.is_admin());
-CREATE POLICY "Admins full access students" ON public.students FOR ALL USING (public.is_admin());
-CREATE POLICY "Admins full access payments" ON public.payments FOR ALL USING (public.is_admin());
-CREATE POLICY "Admins full access gallery" ON public.gallery FOR ALL USING (public.is_admin());
-CREATE POLICY "Admins full access feedback" ON public.feedback FOR ALL USING (public.is_admin());
-
--- ENABLE REALTIME REPLICATION
-ALTER PUBLICATION supabase_realtime ADD TABLE public.students;
-ALTER PUBLICATION supabase_realtime ADD TABLE public.payments;
-ALTER PUBLICATION supabase_realtime ADD TABLE public.gallery;
-ALTER PUBLICATION supabase_realtime ADD TABLE public.feedback;`;
+  payment_status TEXT NOT NULL DEFAULT 'Pending' CHECK (payment_status IN ('Pending', 'Token Paid', 'Partially Paid', 'Fully Paid'))
+);`;
 
     // ==========================================
     // APPLICATION STATE
     // ==========================================
-    const loadStorage = (key) => {
+    const loadStorage = (key, fallback = []) => {
       try {
         const raw = localStorage.getItem(key);
-        return raw ? JSON.parse(raw) : [];
+        return raw ? JSON.parse(raw) : fallback;
       } catch {
-        return [];
+        return fallback;
       }
     };
 
@@ -296,29 +228,40 @@ ALTER PUBLICATION supabase_realtime ADD TABLE public.feedback;`;
       }
     };
 
+    const loadAdminCreds = () => {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEYS.adminCreds);
+        return raw ? { ...DEFAULT_ADMIN_CREDS, ...JSON.parse(raw) } : { ...DEFAULT_ADMIN_CREDS };
+      } catch {
+        return { ...DEFAULT_ADMIN_CREDS };
+      }
+    };
+
     const state = {
-      activeView: 'home', // 'home' | 'admin-login' | 'admin-dashboard'
-      adminTab: 'overview', // 'overview' | 'settings' | 'gallery' | 'feedback' | 'supabase'
+      activeView: 'home',
+      adminTab: 'overview',
       isAdminAuth: false,
       adminEmail: '',
+      adminCreds: loadAdminCreds(),
       mobileMenuOpen: false,
 
       siteConfig: loadSiteConfig(),
-      students: loadStorage(STORAGE_KEYS.students),
-      gallery: loadStorage(STORAGE_KEYS.gallery),
-      feedbacks: loadStorage(STORAGE_KEYS.feedback),
+      students: loadStorage(STORAGE_KEYS.students, []),
+      gallery: loadStorage(STORAGE_KEYS.gallery, []),
+      feedbacks: loadStorage(STORAGE_KEYS.feedback, []),
 
       galleryFilter: 'All',
       searchQuery: '',
       statusFilter: 'All',
       feedbackRating: 5,
 
-      // Modal states
-      modal: null, // null | 'register' | 'payment' | 'view-student' | 'delete-student' | 'delete-photo' | 'lightbox'
+      modal: null,
       registrationSuccess: null,
       selectedStudent: null,
       selectedPhoto: null,
     };
+
+    let countdownInterval = null;
 
     // ==========================================
     // UTILITY HELPERS
@@ -351,17 +294,16 @@ ALTER PUBLICATION supabase_realtime ADD TABLE public.feedback;`;
     const getStatusBadgeClasses = (status) => {
       switch (status) {
         case 'Fully Paid':
-          return 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 shadow-[0_0_12px_rgba(16,185,129,0.18)]';
+          return 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30';
         case 'Token Paid':
-          return 'bg-amber-500/15 text-amber-300 border border-amber-500/30 shadow-[0_0_12px_rgba(245,158,11,0.18)]';
+          return 'bg-amber-500/15 text-amber-300 border border-amber-500/30';
         case 'Partially Paid':
-          return 'bg-blue-500/15 text-blue-400 border border-blue-500/30 shadow-[0_0_12px_rgba(59,130,246,0.18)]';
+          return 'bg-blue-500/15 text-blue-400 border border-blue-500/30';
         default:
-          return 'bg-rose-500/15 text-rose-400 border border-rose-500/30 shadow-[0_0_12px_rgba(244,63,94,0.18)]';
+          return 'bg-rose-500/15 text-rose-400 border border-rose-500/30';
       }
     };
 
-    // Clipboard fallback using execCommand for iframe compatibility
     const copyTextToClipboard = (text, onSuccess) => {
       const textarea = document.createElement('textarea');
       textarea.value = text;
@@ -405,6 +347,34 @@ ALTER PUBLICATION supabase_realtime ADD TABLE public.feedback;`;
         setTimeout(() => toast.remove(), 260);
       }, 3600);
     };
+
+    function updateCountdown() {
+      const elDays = document.getElementById('cd-days');
+      const elHours = document.getElementById('cd-hours');
+      const elMins = document.getElementById('cd-mins');
+      const elSecs = document.getElementById('cd-secs');
+      if (!elDays || !elHours || !elMins || !elSecs) return;
+
+      const target = new Date(state.siteConfig.targetDateISO || '2026-12-26T22:30:00').getTime();
+      const now = Date.now();
+      const diff = Math.max(0, target - now);
+
+      const d = Math.floor(diff / (1000 * 60 * 60 * 24));
+      const h = Math.floor((diff / (1000 * 60 * 60)) % 24);
+      const m = Math.floor((diff / (1000 * 60)) % 60);
+      const s = Math.floor((diff / 1000) % 60);
+
+      elDays.textContent = String(d).padStart(2, '0');
+      elHours.textContent = String(h).padStart(2, '0');
+      elMins.textContent = String(m).padStart(2, '0');
+      elSecs.textContent = String(s).padStart(2, '0');
+    }
+
+    function startCountdown() {
+      if (countdownInterval) clearInterval(countdownInterval);
+      updateCountdown();
+      countdownInterval = setInterval(updateCountdown, 1000);
+    }
 
     // ==========================================
     // NAVIGATION & GLOBAL ACTIONS
@@ -524,16 +494,28 @@ ALTER PUBLICATION supabase_realtime ADD TABLE public.feedback;`;
     }
 
     // ==========================================
-    // FORM HANDLERS
+    // AUTH & FORM HANDLERS
     // ==========================================
     function handleAdminLogin(e) {
       e.preventDefault();
       const email = document.getElementById('login-email').value.trim();
       const password = document.getElementById('login-password').value.trim();
+      const errorBox = document.getElementById('login-error');
+
       if (!email || !password) {
-        showToast('Please enter both email and password.', 'error');
+        errorBox.textContent = 'Please enter both email and password.';
+        errorBox.classList.remove('hidden');
         return;
       }
+
+      if (email.toLowerCase() !== state.adminCreds.email.toLowerCase() || password !== state.adminCreds.password) {
+        errorBox.textContent = 'Invalid admin email or password!';
+        errorBox.classList.remove('hidden');
+        showToast('Wrong password or email.', 'error');
+        return;
+      }
+
+      errorBox.classList.add('hidden');
       const btn = document.getElementById('login-submit-btn');
       btn.disabled = true;
       btn.textContent = 'Signing in...';
@@ -542,8 +524,40 @@ ALTER PUBLICATION supabase_realtime ADD TABLE public.feedback;`;
         state.adminEmail = email;
         state.activeView = 'admin-dashboard';
         render();
-        showToast(`Signed in to ${state.siteConfig.brandName} Admin Console.`, 'success');
-      }, 450);
+        showToast(`Welcome back to ${state.siteConfig.brandName} Admin!`, 'success');
+      }, 350);
+    }
+
+    function handleUpdateAdminPassword(e) {
+      e.preventDefault();
+      const newEmail = document.getElementById('sec-admin-email').value.trim() || state.adminCreds.email;
+      const currentPass = document.getElementById('sec-current-pass').value;
+      const newPass = document.getElementById('sec-new-pass').value;
+      const confirmPass = document.getElementById('sec-confirm-pass').value;
+
+      if (currentPass !== state.adminCreds.password) {
+        showToast('Current password is incorrect.', 'error');
+        return;
+      }
+      if (newPass && newPass.length < 4) {
+        showToast('New password must be at least 4 characters.', 'error');
+        return;
+      }
+      if (newPass !== confirmPass) {
+        showToast('New passwords do not match.', 'error');
+        return;
+      }
+
+      const updatedCreds = {
+        email: newEmail,
+        password: newPass || state.adminCreds.password,
+      };
+      state.adminCreds = updatedCreds;
+      state.adminEmail = newEmail;
+      saveStorage(STORAGE_KEYS.adminCreds, updatedCreds);
+      e.target.reset();
+      document.getElementById('sec-admin-email').value = newEmail;
+      showToast('Admin credentials updated successfully!', 'success');
     }
 
     function handleSaveSiteSettings(e) {
@@ -556,6 +570,7 @@ ALTER PUBLICATION supabase_realtime ADD TABLE public.feedback;`;
         heroLine2: document.getElementById('cfg-heroLine2').value.trim() || DEFAULT_SITE_CONFIG.heroLine2,
         heroDescription: document.getElementById('cfg-heroDescription').value.trim() || DEFAULT_SITE_CONFIG.heroDescription,
         date: document.getElementById('cfg-date').value.trim() || DEFAULT_SITE_CONFIG.date,
+        targetDateISO: document.getElementById('cfg-targetDateISO').value || DEFAULT_SITE_CONFIG.targetDateISO,
         time: document.getElementById('cfg-time').value.trim() || DEFAULT_SITE_CONFIG.time,
         venue: document.getElementById('cfg-venue').value.trim() || DEFAULT_SITE_CONFIG.venue,
         registerBtnText: document.getElementById('cfg-registerBtnText').value.trim() || DEFAULT_SITE_CONFIG.registerBtnText,
@@ -623,7 +638,7 @@ ALTER PUBLICATION supabase_realtime ADD TABLE public.feedback;`;
       saveStorage(STORAGE_KEYS.students, state.students);
       state.registrationSuccess = newStudent;
       renderModal();
-      if (state.activeView === 'admin-dashboard') renderApp();
+      renderApp();
       showToast(`Registered! Booking ID: ${newStudent.bookingId}`, 'success');
     }
 
@@ -671,17 +686,7 @@ ALTER PUBLICATION supabase_realtime ADD TABLE public.feedback;`;
 
       state.students = state.students.map((s) =>
         s.id === state.selectedStudent.id
-          ? {
-              ...s,
-              totalFee,
-              tokenAmount,
-              amountReceived,
-              remainingBalance,
-              paymentStatus,
-              paymentMethod,
-              transactionId,
-              paymentDate,
-            }
+          ? { ...s, totalFee, tokenAmount, amountReceived, remainingBalance, paymentStatus, paymentMethod, transactionId, paymentDate }
           : s
       );
       saveStorage(STORAGE_KEYS.students, state.students);
@@ -706,13 +711,7 @@ ALTER PUBLICATION supabase_realtime ADD TABLE public.feedback;`;
       const eventName = document.getElementById('gallery-event').value.trim() || state.siteConfig.tagline;
       if (!url || !caption) return;
 
-      const photo = {
-        id: generateId(),
-        url,
-        caption,
-        eventName,
-        createdAt: new Date().toISOString(),
-      };
+      const photo = { id: generateId(), url, caption, eventName, createdAt: new Date().toISOString() };
       state.gallery = [photo, ...state.gallery];
       saveStorage(STORAGE_KEYS.gallery, state.gallery);
       render();
@@ -773,33 +772,19 @@ ALTER PUBLICATION supabase_realtime ADD TABLE public.feedback;`;
         showToast('No student records to export yet.', 'error');
         return;
       }
-      const headers = [
-        'Booking ID', 'Full Name', 'Phone Number', 'College Name', 'Email Address',
-        'Registration Date', 'Payment Status', 'Total Event Fee', 'Token Amount',
-        'Amount Received', 'Remaining Balance', 'Payment Method', 'Transaction ID', 'Payment Date'
-      ];
+      const headers = ['Booking ID', 'Full Name', 'Phone', 'College', 'Email', 'Reg Date', 'Status', 'Total Fee', 'Token', 'Received', 'Remaining', 'Method', 'TxID', 'Pay Date'];
       const rows = rowsData.map((s) => [
-        s.bookingId,
-        `"${(s.fullName || '').replace(/"/g, '""')}"`,
-        s.phone,
-        `"${(s.college || '').replace(/"/g, '""')}"`,
-        s.email || '',
-        s.registrationDate,
-        s.paymentStatus,
-        s.totalFee,
-        s.tokenAmount,
-        s.amountReceived,
-        s.remainingBalance,
-        s.paymentMethod || '',
-        s.transactionId || '',
-        s.paymentDate || '',
+        s.bookingId, `"${(s.fullName || '').replace(/"/g, '""')}"`, s.phone,
+        `"${(s.college || '').replace(/"/g, '""')}"`, s.email || '', s.registrationDate,
+        s.paymentStatus, s.totalFee, s.tokenAmount, s.amountReceived, s.remainingBalance,
+        s.paymentMethod || '', s.transactionId || '', s.paymentDate || ''
       ]);
       const csvContent = [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
       const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
-      link.setAttribute('download', `aura-after-students-${new Date().toISOString().slice(0, 10)}.csv`);
+      link.setAttribute('download', `after-party-students-${new Date().toISOString().slice(0, 10)}.csv`);
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
@@ -813,10 +798,8 @@ ALTER PUBLICATION supabase_realtime ADD TABLE public.feedback;`;
     function renderHeader() {
       const cfg = state.siteConfig;
       document.title = `${cfg.brandName} | ${cfg.tagline}`;
-      const navBrandName = document.getElementById('nav-brand-name');
-      const navBrandTagline = document.getElementById('nav-brand-tagline');
-      if (navBrandName) navBrandName.textContent = cfg.brandName;
-      if (navBrandTagline) navBrandTagline.textContent = cfg.tagline;
+      document.getElementById('nav-brand-name').textContent = cfg.brandName;
+      document.getElementById('nav-brand-tagline').textContent = cfg.tagline;
 
       const desktopAuth = document.getElementById('desktop-auth-actions');
       if (state.isAdminAuth) {
@@ -843,6 +826,7 @@ ALTER PUBLICATION supabase_realtime ADD TABLE public.feedback;`;
         mobileMenu.classList.remove('hidden');
         mobileMenu.innerHTML = `
           <button onclick="scrollToSection('home')" class="py-2.5 px-3 text-left rounded-xl hover:bg-white/5 text-zinc-200">Home</button>
+          <button onclick="scrollToSection('highlights')" class="py-2.5 px-3 text-left rounded-xl hover:bg-white/5 text-zinc-200">Highlights</button>
           <button onclick="openRegisterModal()" class="py-2.5 px-3 text-left rounded-xl bg-gradient-to-r from-violet-600 to-blue-600 text-white font-semibold">Register Now</button>
           <button onclick="scrollToSection('gallery')" class="py-2.5 px-3 text-left rounded-xl hover:bg-white/5 text-zinc-200">Gallery</button>
           <button onclick="scrollToSection('feedback')" class="py-2.5 px-3 text-left rounded-xl hover:bg-white/5 text-zinc-200">Feedback</button>
@@ -867,21 +851,44 @@ ALTER PUBLICATION supabase_realtime ADD TABLE public.feedback;`;
 
       return `
         <main>
-          <!-- HERO SECTION -->
-          <section id="home" class="relative min-h-[84vh] flex items-center justify-center px-4 sm:px-6 lg:px-8 py-20 overflow-hidden">
-            <div class="absolute inset-0 bg-gradient-to-b from-purple-950/20 via-[#05050A]/75 to-[#05050A]"></div>
-            <div class="relative max-w-4xl mx-auto text-center flex flex-col items-center">
+          <!-- HERO & LIVE DASHBOARD SECTION -->
+          <section id="home" class="relative min-h-[86vh] flex flex-col items-center justify-center px-4 sm:px-6 lg:px-8 pt-16 pb-20 overflow-hidden">
+            <div class="relative max-w-5xl mx-auto text-center flex flex-col items-center">
               <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/5 border border-violet-500/30 backdrop-blur-md text-xs sm:text-sm font-medium text-violet-200 mb-6 shadow-[0_0_25px_rgba(139,92,246,0.2)]">
                 <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
                 ${escapeHtml(cfg.liveBadgeText)}
               </div>
-              <h1 class="text-4xl sm:text-6xl lg:text-7xl font-black tracking-tight leading-[1.08] mb-6">
+
+              <h1 class="text-4xl sm:text-6xl lg:text-7xl font-black tracking-tight leading-[1.06] mb-6">
                 <span class="bg-gradient-to-r from-white via-purple-100 to-white bg-clip-text text-transparent">${escapeHtml(cfg.heroLine1)}</span><br />
-                <span class="bg-gradient-to-r from-violet-400 via-fuchsia-400 to-blue-400 bg-clip-text text-transparent drop-shadow-[0_0_32px_rgba(168,85,247,0.35)]">${escapeHtml(cfg.heroLine2)}</span>
+                <span class="bg-gradient-to-r from-violet-400 via-fuchsia-400 to-blue-400 bg-clip-text text-transparent drop-shadow-[0_0_32px_rgba(168,85,247,0.4)]">${escapeHtml(cfg.heroLine2)}</span>
               </h1>
+
               <p class="max-w-2xl text-base sm:text-lg text-zinc-300 leading-relaxed mb-8">
                 ${escapeHtml(cfg.heroDescription)}
               </p>
+
+              <!-- Live Countdown Dashboard -->
+              <div class="grid grid-cols-4 gap-3 sm:gap-4 mb-9 w-full max-w-lg">
+                <div class="glass-card rounded-2xl p-3 sm:p-4 text-center">
+                  <div id="cd-days" class="text-2xl sm:text-3xl font-black text-white">00</div>
+                  <div class="text-[10px] sm:text-xs uppercase tracking-widest text-violet-300 mt-1">Days</div>
+                </div>
+                <div class="glass-card rounded-2xl p-3 sm:p-4 text-center">
+                  <div id="cd-hours" class="text-2xl sm:text-3xl font-black text-white">00</div>
+                  <div class="text-[10px] sm:text-xs uppercase tracking-widest text-blue-300 mt-1">Hours</div>
+                </div>
+                <div class="glass-card rounded-2xl p-3 sm:p-4 text-center">
+                  <div id="cd-mins" class="text-2xl sm:text-3xl font-black text-white">00</div>
+                  <div class="text-[10px] sm:text-xs uppercase tracking-widest text-fuchsia-300 mt-1">Mins</div>
+                </div>
+                <div class="glass-card rounded-2xl p-3 sm:p-4 text-center">
+                  <div id="cd-secs" class="text-2xl sm:text-3xl font-black text-emerald-400">00</div>
+                  <div class="text-[10px] sm:text-xs uppercase tracking-widest text-zinc-400 mt-1">Secs</div>
+                </div>
+              </div>
+
+              <!-- Event Meta Pills -->
               <div class="flex flex-wrap items-center justify-center gap-3 mb-10">
                 <div class="flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-white/5 border border-white/10 backdrop-blur-md text-sm text-zinc-200">
                   <i data-lucide="calendar" class="w-4 h-4 text-violet-400"></i> ${escapeHtml(cfg.date)}
@@ -893,6 +900,8 @@ ALTER PUBLICATION supabase_realtime ADD TABLE public.feedback;`;
                   <i data-lucide="map-pin" class="w-4 h-4 text-fuchsia-400"></i> ${escapeHtml(cfg.venue)}
                 </div>
               </div>
+
+              <!-- Primary CTA Buttons -->
               <div class="flex flex-col sm:flex-row items-center gap-4 w-full sm:w-auto">
                 <button onclick="openRegisterModal()" class="w-full sm:w-auto px-8 py-4 rounded-2xl bg-gradient-to-r from-violet-600 via-purple-600 to-blue-600 hover:from-violet-500 hover:to-blue-500 text-white font-bold text-base shadow-[0_0_35px_rgba(139,92,246,0.55)] hover:shadow-[0_0_45px_rgba(139,92,246,0.75)] transition-all hover:-translate-y-0.5 flex items-center justify-center gap-2">
                   <i data-lucide="zap" class="w-5 h-5 fill-white"></i> ${escapeHtml(cfg.registerBtnText)}
@@ -902,50 +911,83 @@ ALTER PUBLICATION supabase_realtime ADD TABLE public.feedback;`;
                 </button>
               </div>
             </div>
+
+            <!-- Live Stats Bar -->
+            <div class="max-w-5xl mx-auto w-full mt-16 grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div class="glass-card rounded-3xl p-5 flex items-center gap-4">
+                <div class="w-12 h-12 rounded-2xl bg-violet-500/15 border border-violet-500/30 flex items-center justify-center shrink-0">
+                  <i data-lucide="users" class="w-6 h-6 text-violet-400"></i>
+                </div>
+                <div>
+                  <div class="text-2xl font-extrabold text-white">${state.students.length}</div>
+                  <div class="text-xs text-zinc-400">Live Registrations</div>
+                </div>
+              </div>
+              <div class="glass-card rounded-3xl p-5 flex items-center gap-4">
+                <div class="w-12 h-12 rounded-2xl bg-blue-500/15 border border-blue-500/30 flex items-center justify-center shrink-0">
+                  <i data-lucide="image" class="w-6 h-6 text-blue-400"></i>
+                </div>
+                <div>
+                  <div class="text-2xl font-extrabold text-white">${state.gallery.length}</div>
+                  <div class="text-xs text-zinc-400">Gallery Snapshots</div>
+                </div>
+              </div>
+              <div class="glass-card rounded-3xl p-5 flex items-center gap-4">
+                <div class="w-12 h-12 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center shrink-0">
+                  <i data-lucide="shield-check" class="w-6 h-6 text-emerald-400"></i>
+                </div>
+                <div>
+                  <div class="text-2xl font-extrabold text-white">Verified</div>
+                  <div class="text-xs text-zinc-400">Instant Booking ID Pass</div>
+                </div>
+              </div>
+            </div>
           </section>
 
-          <!-- PHOTO GALLERY SECTION -->
-          <section id="gallery" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-24 border-t border-white/5">
-            <div class="flex flex-col sm:flex-row sm:items-end justify-between mb-10 gap-4">
-              <div>
-                <div class="text-xs font-bold tracking-[0.25em] text-blue-400 uppercase mb-3">${escapeHtml(cfg.gallerySubLabel)}</div>
-                <h2 class="text-3xl sm:text-4xl font-extrabold text-white">${escapeHtml(cfg.galleryTitle)}</h2>
+          <!-- EVENT HIGHLIGHTS SECTION -->
+          <section id="highlights" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20 border-t border-white/5">
+            <div class="text-center mb-12">
+              <div class="text-xs font-bold tracking-[0.25em] text-violet-400 uppercase mb-3">Why You Can't Miss It</div>
+              <h2 class="text-3xl sm:text-4xl font-extrabold text-white">Night Highlights</h2>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+              <div class="glass-card p-6 rounded-3xl transition-all hover:-translate-y-1">
+                <div class="w-12 h-12 rounded-2xl bg-fuchsia-500/15 border border-fuchsia-500/30 flex items-center justify-center mb-4">
+                  <i data-lucide="music" class="w-6 h-6 text-fuchsia-400"></i>
+                </div>
+                <h3 class="text-lg font-bold text-white mb-1.5">Live DJ & Techno</h3>
+                <p class="text-sm text-zinc-400 leading-relaxed">High-energy Bollywood, EDM & Techno sets till sunrise with concert-grade sound.</p>
               </div>
-              <h1 class="text-4xl sm:text-6xl lg:text-7xl font-black tracking-tight leading-[1.08] mb-6">
-                <span class="bg-gradient-to-r from-white via-purple-100 to-white bg-clip-text text-transparent">THE NIGHT DOESN'T</span><br />
-                <span class="bg-gradient-to-r from-violet-400 via-fuchsia-400 to-blue-400 bg-clip-text text-transparent drop-shadow-[0_0_32px_rgba(168,85,247,0.35)]">END HERE.</span>
-              </h1>
-              <p class="max-w-2xl text-base sm:text-lg text-zinc-300 leading-relaxed mb-8">
-                Register now to reserve your spot at Bhopal's premier after-party. Receive your unique Booking ID instantly while payments and passes are securely verified by the event team.
-              </p>
-              <div class="flex flex-wrap items-center justify-center gap-3 mb-10">
-                <div class="flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-white/5 border border-white/10 backdrop-blur-md text-sm text-zinc-200">
-                  <i data-lucide="calendar" class="w-4 h-4 text-violet-400"></i> ${EVENT_CONFIG.date}
+              <div class="glass-card p-6 rounded-3xl transition-all hover:-translate-y-1">
+                <div class="w-12 h-12 rounded-2xl bg-violet-500/15 border border-violet-500/30 flex items-center justify-center mb-4">
+                  <i data-lucide="sparkles" class="w-6 h-6 text-violet-400"></i>
                 </div>
-                <div class="flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-white/5 border border-white/10 backdrop-blur-md text-sm text-zinc-200">
-                  <i data-lucide="clock" class="w-4 h-4 text-blue-400"></i> ${EVENT_CONFIG.time}
-                </div>
-                <div class="flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-white/5 border border-white/10 backdrop-blur-md text-sm text-zinc-200">
-                  <i data-lucide="map-pin" class="w-4 h-4 text-fuchsia-400"></i> ${EVENT_CONFIG.venue}
-                </div>
+                <h3 class="text-lg font-bold text-white mb-1.5">Neon Rooftop Vibe</h3>
+                <p class="text-sm text-zinc-400 leading-relaxed">UV lights, lasers, fog machines & a dedicated neon photo booth under the Bhopal skyline.</p>
               </div>
-              <div class="flex flex-col sm:flex-row items-center gap-4 w-full sm:w-auto">
-                <button onclick="openRegisterModal()" class="w-full sm:w-auto px-8 py-4 rounded-2xl bg-gradient-to-r from-violet-600 via-purple-600 to-blue-600 hover:from-violet-500 hover:to-blue-500 text-white font-bold text-base shadow-[0_0_35px_rgba(139,92,246,0.55)] hover:shadow-[0_0_45px_rgba(139,92,246,0.75)] transition-all hover:-translate-y-0.5 flex items-center justify-center gap-2">
-                  <i data-lucide="zap" class="w-5 h-5 fill-white"></i> Register Now
-                </button>
-                <button onclick="scrollToSection('gallery')" class="w-full sm:w-auto px-8 py-4 rounded-2xl bg-white/5 hover:bg-white/10 border border-white/15 backdrop-blur-md text-white font-semibold text-base transition-all flex items-center justify-center gap-2">
-                  View Gallery <i data-lucide="chevron-right" class="w-4 h-4"></i>
-                </button>
+              <div class="glass-card p-6 rounded-3xl transition-all hover:-translate-y-1">
+                <div class="w-12 h-12 rounded-2xl bg-blue-500/15 border border-blue-500/30 flex items-center justify-center mb-4">
+                  <i data-lucide="ticket" class="w-6 h-6 text-blue-400"></i>
+                </div>
+                <h3 class="text-lg font-bold text-white mb-1.5">Digital Pass System</h3>
+                <p class="text-sm text-zinc-400 leading-relaxed">Register online in 20 seconds and receive your unique Booking ID for fast-track entry.</p>
+              </div>
+              <div class="glass-card p-6 rounded-3xl transition-all hover:-translate-y-1">
+                <div class="w-12 h-12 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center mb-4">
+                  <i data-lucide="camera" class="w-6 h-6 text-emerald-400"></i>
+                </div>
+                <h3 class="text-lg font-bold text-white mb-1.5">Aftermovie & Photos</h3>
+                <p class="text-sm text-zinc-400 leading-relaxed">Professional photographers covering the night—all memories uploaded live to our Gallery.</p>
               </div>
             </div>
           </section>
 
           <!-- PHOTO GALLERY SECTION -->
-          <section id="gallery" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-24 border-t border-white/5">
+          <section id="gallery" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20 border-t border-white/5">
             <div class="flex flex-col sm:flex-row sm:items-end justify-between mb-10 gap-4">
               <div>
-                <div class="text-xs font-bold tracking-[0.25em] text-blue-400 uppercase mb-3">After-Party Memories</div>
-                <h2 class="text-3xl sm:text-4xl font-extrabold text-white">Photo Gallery</h2>
+                <div class="text-xs font-bold tracking-[0.25em] text-blue-400 uppercase mb-3">${escapeHtml(cfg.gallerySubLabel)}</div>
+                <h2 class="text-3xl sm:text-4xl font-extrabold text-white">${escapeHtml(cfg.galleryTitle)}</h2>
               </div>
               ${
                 state.gallery.length > 0
@@ -967,7 +1009,7 @@ ALTER PUBLICATION supabase_realtime ADD TABLE public.feedback;`;
 
             ${
               state.gallery.length === 0
-                ? `<div class="p-16 text-center rounded-3xl bg-white/[0.03] border border-dashed border-white/15 backdrop-blur-xl">
+                ? `<div class="p-16 text-center rounded-3xl glass-card border-dashed border-white/15">
                     <div class="w-16 h-16 mx-auto mb-4 rounded-2xl bg-violet-500/10 border border-violet-500/20 flex items-center justify-center">
                       <i data-lucide="camera" class="w-8 h-8 text-violet-400 opacity-80"></i>
                     </div>
@@ -992,7 +1034,7 @@ ALTER PUBLICATION supabase_realtime ADD TABLE public.feedback;`;
           </section>
 
           <!-- STUDENT FEEDBACK SECTION -->
-          <section id="feedback" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-24 border-t border-white/5">
+          <section id="feedback" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20 border-t border-white/5">
             <div class="grid grid-cols-1 lg:grid-cols-12 gap-12 items-start">
               <div class="lg:col-span-7">
                 <div class="text-xs font-bold tracking-[0.25em] text-fuchsia-400 uppercase mb-3">${escapeHtml(cfg.feedbackSubLabel)}</div>
@@ -1000,7 +1042,7 @@ ALTER PUBLICATION supabase_realtime ADD TABLE public.feedback;`;
                 <p class="text-zinc-400 mb-8">Only feedback approved by the admin is displayed publicly.</p>
                 ${
                   approvedFeedback.length === 0
-                    ? `<div class="p-14 text-center rounded-3xl bg-white/[0.03] border border-dashed border-white/15 backdrop-blur-xl">
+                    ? `<div class="p-14 text-center rounded-3xl glass-card border-dashed border-white/15">
                         <div class="w-14 h-14 mx-auto mb-4 rounded-2xl bg-fuchsia-500/10 border border-fuchsia-500/20 flex items-center justify-center">
                           <i data-lucide="message-square" class="w-7 h-7 text-fuchsia-400 opacity-80"></i>
                         </div>
@@ -1011,7 +1053,7 @@ ALTER PUBLICATION supabase_realtime ADD TABLE public.feedback;`;
                         ${approvedFeedback
                           .map(
                             (fb) => `
-                          <div class="p-6 rounded-3xl bg-white/[0.04] backdrop-blur-xl border border-white/10 hover:border-violet-500/30 transition-all flex flex-col justify-between">
+                          <div class="p-6 rounded-3xl glass-card flex flex-col justify-between">
                             <div>
                               <div class="flex items-center gap-1 mb-3">
                                 ${[1, 2, 3, 4, 5]
@@ -1035,7 +1077,7 @@ ALTER PUBLICATION supabase_realtime ADD TABLE public.feedback;`;
 
               <!-- Public Feedback Submission Form -->
               <div class="lg:col-span-5">
-                <form onsubmit="handleFeedbackSubmit(event)" class="p-6 sm:p-8 rounded-3xl bg-white/[0.04] border border-white/10 backdrop-blur-xl space-y-4">
+                <form onsubmit="handleFeedbackSubmit(event)" class="p-6 sm:p-8 rounded-3xl glass-card space-y-4">
                   <h3 class="text-xl font-bold text-white">Share Your Vibe</h3>
                   <div>
                     <label class="block text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-1.5">Your Name</label>
@@ -1077,6 +1119,7 @@ ALTER PUBLICATION supabase_realtime ADD TABLE public.feedback;`;
               </div>
               <div class="flex items-center gap-5">
                 <button onclick="scrollToSection('home')" class="hover:text-white transition-colors">Home</button>
+                <button onclick="scrollToSection('highlights')" class="hover:text-white transition-colors">Highlights</button>
                 <button onclick="scrollToSection('gallery')" class="hover:text-white transition-colors">Gallery</button>
                 <button onclick="scrollToSection('feedback')" class="hover:text-white transition-colors">Feedback</button>
               </div>
@@ -1089,16 +1132,17 @@ ALTER PUBLICATION supabase_realtime ADD TABLE public.feedback;`;
     function renderAdminLoginView() {
       return `
         <main class="min-h-[calc(100vh-5rem)] flex items-center justify-center px-4 py-16">
-          <div class="w-full max-w-md p-8 rounded-3xl bg-white/[0.04] backdrop-blur-xl border border-white/10 shadow-2xl animate-fade-in">
-            <div class="w-14 h-14 mx-auto mb-5 rounded-2xl bg-gradient-to-br from-violet-600 to-blue-600 flex items-center justify-center shadow-[0_0_25px_rgba(139,92,246,0.4)]">
+          <div class="w-full max-w-md p-8 rounded-3xl glass-card shadow-2xl animate-fade-in">
+            <div class="w-14 h-14 mx-auto mb-5 rounded-2xl bg-gradient-to-br from-violet-600 to-blue-600 flex items-center justify-center shadow-[0_0_25px_rgba(139,92,246,0.45)]">
               <i data-lucide="shield-check" class="w-7 h-7 text-white"></i>
             </div>
             <h2 class="text-2xl font-extrabold text-center text-white mb-1">Admin Console</h2>
-            <p class="text-sm text-center text-zinc-400 mb-6">Demo login — enter any email &amp; password to preview the dashboard locally.</p>
+            <p class="text-sm text-center text-zinc-400 mb-6">Protected login. Enter your admin credentials to manage the event.</p>
+            <div id="login-error" class="hidden mb-4 p-3 rounded-xl bg-rose-500/15 border border-rose-500/30 text-xs text-rose-300 text-center"></div>
             <form onsubmit="handleAdminLogin(event)" class="space-y-4">
               <div>
                 <label class="block text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-1.5">Admin Email</label>
-                <input id="login-email" type="email" required placeholder="admin@auraafter.in" class="w-full px-4 py-3 rounded-xl bg-black/40 border border-white/10 text-white placeholder-zinc-500 focus:outline-none focus:border-violet-500" />
+                <input id="login-email" type="email" required value="${escapeHtml(state.adminCreds.email)}" placeholder="admin@afterparty.in" class="w-full px-4 py-3 rounded-xl bg-black/40 border border-white/10 text-white placeholder-zinc-500 focus:outline-none focus:border-violet-500" />
               </div>
               <div>
                 <label class="block text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-1.5">Password</label>
@@ -1107,7 +1151,10 @@ ALTER PUBLICATION supabase_realtime ADD TABLE public.feedback;`;
               <button id="login-submit-btn" type="submit" class="w-full py-3.5 rounded-xl bg-gradient-to-r from-violet-600 to-blue-600 hover:from-violet-500 hover:to-blue-500 text-white font-bold transition-all disabled:opacity-60">
                 Sign In
               </button>
-              <button type="button" onclick="setView('home')" class="w-full py-2.5 text-sm text-zinc-400 hover:text-white transition-colors">
+              <p class="text-[11px] text-center text-zinc-500 pt-1">
+                Default Password: <code class="text-violet-300 font-mono">admin123</code> (Change inside Dashboard → Site Settings)
+              </p>
+              <button type="button" onclick="setView('home')" class="w-full py-2 text-sm text-zinc-400 hover:text-white transition-colors">
                 Back to Public Site
               </button>
             </form>
@@ -1124,7 +1171,7 @@ ALTER PUBLICATION supabase_realtime ADD TABLE public.feedback;`;
 
       const tabs = [
         { id: 'overview', label: 'Overview', icon: 'users' },
-        { id: 'settings', label: 'Site Settings', icon: 'sliders-horizontal' },
+        { id: 'settings', label: 'Site & Password', icon: 'sliders-horizontal' },
         { id: 'gallery', label: 'Gallery', icon: 'image' },
         { id: 'feedback', label: 'Feedback', icon: 'message-square' },
         { id: 'supabase', label: 'Supabase SQL', icon: 'database' },
@@ -1134,7 +1181,6 @@ ALTER PUBLICATION supabase_realtime ADD TABLE public.feedback;`;
       if (state.adminTab === 'overview') {
         tabContent = `
           <div class="space-y-8 animate-fade-in">
-            <!-- 4 KPI Cards -->
             <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
               ${renderKpiCard('Total Registered', totalStudents, 'users', 'violet')}
               ${renderKpiCard('Fully Paid', fullyPaidCount, 'check-circle-2', 'emerald')}
@@ -1142,7 +1188,6 @@ ALTER PUBLICATION supabase_realtime ADD TABLE public.feedback;`;
               ${renderKpiCard('Pending Balance', formatCurrency(totalRemaining), 'alert-circle', 'rose')}
             </div>
 
-            <!-- Controls -->
             <div class="flex flex-col md:flex-row gap-3 justify-between items-stretch md:items-center">
               <div class="flex flex-col sm:flex-row gap-3 flex-1">
                 <div class="relative flex-1 max-w-md">
@@ -1167,22 +1212,56 @@ ALTER PUBLICATION supabase_realtime ADD TABLE public.feedback;`;
               </div>
             </div>
 
-            <!-- Students Table -->
-            <div id="students-table-wrapper" class="rounded-3xl bg-white/[0.03] border border-white/10 overflow-hidden backdrop-blur-xl"></div>
+            <div id="students-table-wrapper" class="rounded-3xl glass-card overflow-hidden"></div>
           </div>
         `;
       } else if (state.adminTab === 'settings') {
         const cfg = state.siteConfig;
         tabContent = `
-          <form onsubmit="handleSaveSiteSettings(event)" class="space-y-6 animate-fade-in">
-            <div class="p-6 sm:p-8 rounded-3xl bg-white/[0.04] border border-white/10 backdrop-blur-xl space-y-6">
+          <div class="space-y-6 animate-fade-in">
+            <!-- Admin Security & Password Card -->
+            <form onsubmit="handleUpdateAdminPassword(event)" class="p-6 sm:p-8 rounded-3xl glass-card border border-violet-500/30 space-y-5">
+              <div class="pb-4 border-b border-white/10">
+                <h2 class="text-xl font-bold text-white flex items-center gap-2">
+                  <i data-lucide="lock" class="w-5 h-5 text-emerald-400"></i>
+                  Admin Security &amp; Password
+                </h2>
+                <p class="text-xs text-zinc-400 mt-1">Change your admin login email or password. Stored securely in your browser.</p>
+              </div>
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label class="block text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-1.5">Admin Email</label>
+                  <input id="sec-admin-email" type="email" required value="${escapeHtml(state.adminCreds.email)}" class="w-full px-4 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-sm focus:outline-none focus:border-emerald-500" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-1.5">Current Password *</label>
+                  <input id="sec-current-pass" type="password" required placeholder="Enter current password" class="w-full px-4 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-sm focus:outline-none focus:border-emerald-500" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-1.5">New Password</label>
+                  <input id="sec-new-pass" type="password" placeholder="Min 4 characters" class="w-full px-4 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-sm focus:outline-none focus:border-emerald-500" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-1.5">Confirm New Password</label>
+                  <input id="sec-confirm-pass" type="password" placeholder="Repeat new password" class="w-full px-4 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-sm focus:outline-none focus:border-emerald-500" />
+                </div>
+              </div>
+              <div class="flex justify-end">
+                <button type="submit" class="px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-bold flex items-center gap-2">
+                  <i data-lucide="key-round" class="w-4 h-4"></i> Update Password
+                </button>
+              </div>
+            </form>
+
+            <!-- Front Page Editor -->
+            <form onsubmit="handleSaveSiteSettings(event)" class="p-6 sm:p-8 rounded-3xl glass-card space-y-6">
               <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-white/10">
                 <div>
                   <h2 class="text-xl font-bold text-white flex items-center gap-2">
                     <i data-lucide="sliders-horizontal" class="w-5 h-5 text-violet-400"></i>
                     Live Front-Page Editor
                   </h2>
-                  <p class="text-xs text-zinc-400 mt-1">Changes save to localStorage and update the Navbar, Hero, Gallery, Feedback, Register modal, and Footer immediately.</p>
+                  <p class="text-xs text-zinc-400 mt-1">Changes update the Navbar, Hero, Countdown, Gallery, and Footer immediately.</p>
                 </div>
                 <button type="button" onclick="setView('home')" class="px-4 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 text-xs font-semibold text-violet-200 flex items-center gap-2 shrink-0">
                   <i data-lucide="external-link" class="w-3.5 h-3.5"></i> Preview Homepage
@@ -1216,10 +1295,14 @@ ALTER PUBLICATION supabase_realtime ADD TABLE public.feedback;`;
                 </div>
               </div>
 
-              <div class="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2 border-t border-white/10">
+              <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 pt-2 border-t border-white/10">
                 <div>
-                  <label class="block text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-1.5">Event Date</label>
+                  <label class="block text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-1.5">Event Date Text</label>
                   <input id="cfg-date" type="text" value="${escapeHtml(cfg.date)}" class="w-full px-4 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-sm focus:outline-none focus:border-violet-500" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-1.5">Countdown Target</label>
+                  <input id="cfg-targetDateISO" type="datetime-local" value="${escapeHtml((cfg.targetDateISO || '').slice(0, 16))}" class="w-full px-4 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-sm focus:outline-none focus:border-violet-500" />
                 </div>
                 <div>
                   <label class="block text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-1.5">Event Time</label>
@@ -1270,13 +1353,13 @@ ALTER PUBLICATION supabase_realtime ADD TABLE public.feedback;`;
                   <i data-lucide="save" class="w-4 h-4"></i> Save Changes
                 </button>
               </div>
-            </div>
-          </form>
+            </form>
+          </div>
         `;
       } else if (state.adminTab === 'gallery') {
         tabContent = `
           <div class="space-y-6 animate-fade-in">
-            <form onsubmit="handleAddPhoto(event)" class="p-6 rounded-3xl bg-white/[0.04] border border-white/10 grid grid-cols-1 md:grid-cols-5 gap-3 items-end">
+            <form onsubmit="handleAddPhoto(event)" class="p-6 rounded-3xl glass-card grid grid-cols-1 md:grid-cols-5 gap-3 items-end">
               <div class="md:col-span-2">
                 <label class="text-xs text-zinc-400">Image URL</label>
                 <input id="gallery-url" type="url" required placeholder="https://..." class="w-full mt-1 px-4 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-sm focus:outline-none focus:border-violet-500" />
@@ -1295,12 +1378,12 @@ ALTER PUBLICATION supabase_realtime ADD TABLE public.feedback;`;
             </form>
             ${
               state.gallery.length === 0
-                ? `<div class="p-14 text-center rounded-3xl bg-white/[0.03] border border-white/10 text-zinc-400">No gallery photos uploaded yet.</div>`
+                ? `<div class="p-14 text-center rounded-3xl glass-card text-zinc-400">No gallery photos uploaded yet.</div>`
                 : `<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                     ${state.gallery
                       .map(
                         (p) => `
-                      <div class="rounded-2xl overflow-hidden bg-white/[0.04] border border-white/10 group">
+                      <div class="rounded-2xl overflow-hidden glass-card group">
                         <img src="${escapeHtml(p.url)}" alt="${escapeHtml(p.caption)}" onerror="this.src='https://placehold.co/600x400/181825/a78bfa?text=Image+Unavailable'" class="w-full h-48 object-cover" />
                         <div class="p-3 flex items-center justify-between">
                           <div>
@@ -1323,11 +1406,11 @@ ALTER PUBLICATION supabase_realtime ADD TABLE public.feedback;`;
           <div class="space-y-4 animate-fade-in">
             ${
               state.feedbacks.length === 0
-                ? `<div class="p-14 text-center rounded-3xl bg-white/[0.03] border border-white/10 text-zinc-400">No feedback submissions yet.</div>`
+                ? `<div class="p-14 text-center rounded-3xl glass-card text-zinc-400">No feedback submissions yet.</div>`
                 : state.feedbacks
                     .map(
                       (fb) => `
-                    <div class="p-5 rounded-2xl bg-white/[0.04] border border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div class="p-5 rounded-2xl glass-card flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                       <div>
                         <div class="flex items-center gap-2 mb-1">
                           <span class="font-bold text-white">${escapeHtml(fb.studentName)}</span>
@@ -1360,7 +1443,7 @@ ALTER PUBLICATION supabase_realtime ADD TABLE public.feedback;`;
       } else if (state.adminTab === 'supabase') {
         tabContent = `
           <div class="space-y-6 animate-fade-in">
-            <div class="p-6 rounded-3xl bg-white/[0.03] border border-white/10">
+            <div class="p-6 rounded-3xl glass-card">
               <div class="flex items-center justify-between mb-3">
                 <h3 class="font-bold text-white flex items-center gap-2">
                   <i data-lucide="database" class="w-4 h-4 text-violet-400"></i> Environment Variables
@@ -1371,7 +1454,7 @@ ALTER PUBLICATION supabase_realtime ADD TABLE public.feedback;`;
               </div>
               <pre class="p-4 rounded-xl bg-black/60 border border-white/10 text-xs text-emerald-300 overflow-x-auto">${escapeHtml(ENV_SNIPPET)}</pre>
             </div>
-            <div class="p-6 rounded-3xl bg-white/[0.03] border border-white/10">
+            <div class="p-6 rounded-3xl glass-card">
               <div class="flex items-center justify-between mb-3">
                 <h3 class="font-bold text-white flex items-center gap-2">
                   <i data-lucide="shield-check" class="w-4 h-4 text-blue-400"></i> PostgreSQL Schema &amp; RLS
@@ -1421,7 +1504,7 @@ ALTER PUBLICATION supabase_realtime ADD TABLE public.feedback;`;
         rose: 'text-rose-400 bg-rose-500/10 border-rose-500/20',
       };
       return `
-        <div class="p-5 rounded-3xl bg-white/[0.04] border border-white/10 backdrop-blur-xl">
+        <div class="p-5 rounded-3xl glass-card">
           <div class="w-10 h-10 rounded-xl border flex items-center justify-center mb-3 ${accents[accent]}">
             <i data-lucide="${icon}" class="w-5 h-5"></i>
           </div>
@@ -1592,16 +1675,10 @@ ALTER PUBLICATION supabase_realtime ADD TABLE public.feedback;`;
       } else if (state.modal === 'view-student' && state.selectedStudent) {
         const s = state.selectedStudent;
         const rows = [
-          ['Booking ID', s.bookingId],
-          ['Full Name', s.fullName],
-          ['Phone', s.phone],
-          ['College', s.college || '—'],
-          ['Email', s.email || '—'],
-          ['Status', s.paymentStatus],
-          ['Total Fee', formatCurrency(s.totalFee)],
-          ['Amount Received', formatCurrency(s.amountReceived)],
-          ['Remaining Balance', formatCurrency(s.remainingBalance)],
-          ['Method', s.paymentMethod || '—'],
+          ['Booking ID', s.bookingId], ['Full Name', s.fullName], ['Phone', s.phone],
+          ['College', s.college || '—'], ['Email', s.email || '—'], ['Status', s.paymentStatus],
+          ['Total Fee', formatCurrency(s.totalFee)], ['Amount Received', formatCurrency(s.amountReceived)],
+          ['Remaining Balance', formatCurrency(s.remainingBalance)], ['Method', s.paymentMethod || '—'],
           ['Transaction ID', s.transactionId || '—'],
         ];
         root.innerHTML = `
@@ -1612,15 +1689,11 @@ ALTER PUBLICATION supabase_realtime ADD TABLE public.feedback;`;
                 <button onclick="closeModal()" class="text-zinc-400 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
               </div>
               <div class="space-y-2.5 text-sm">
-                ${rows
-                  .map(
-                    ([k, v]) => `
+                ${rows.map(([k, v]) => `
                   <div class="flex justify-between gap-4 py-1.5 border-b border-white/5 last:border-0">
                     <span class="text-zinc-500">${k}</span>
                     <span class="text-white font-medium text-right">${escapeHtml(v)}</span>
-                  </div>`
-                  )
-                  .join('')}
+                  </div>`).join('')}
               </div>
             </div>
           </div>
@@ -1672,9 +1745,12 @@ ALTER PUBLICATION supabase_realtime ADD TABLE public.feedback;`;
       const root = document.getElementById('app-root');
       if (state.activeView === 'home') {
         root.innerHTML = renderHomeView();
+        startCountdown();
       } else if (state.activeView === 'admin-login') {
+        if (countdownInterval) clearInterval(countdownInterval);
         root.innerHTML = renderAdminLoginView();
       } else if (state.activeView === 'admin-dashboard' && state.isAdminAuth) {
+        if (countdownInterval) clearInterval(countdownInterval);
         root.innerHTML = renderAdminDashboardView();
         if (state.adminTab === 'overview') renderStudentsTableBody();
       }
@@ -1687,7 +1763,6 @@ ALTER PUBLICATION supabase_realtime ADD TABLE public.feedback;`;
       renderModal();
     }
 
-    // Initialize app on load
     window.addEventListener('DOMContentLoaded', render);
   </script>
 </body>
