@@ -149,7 +149,8 @@
       feedbackSubLabel: 'Student Voices',
       feedbackTitle: 'Approved Feedback',
       footerText: 'Skyline Vault Rooftop, Bhopal',
-      googleDriveFolderUrl: '',
+      googleDriveFolderUrl: 'https://drive.google.com/drive/folders/135oTqt1H8g6SnaB_Rl0fPL6bGt5DmuLj?usp=drive_link',
+      googleDriveFolderId: '135oTqt1H8g6SnaB_Rl0fPL6bGt5DmuLj',
       googleDriveLinkLabel: 'Open Google Drive Photos Folder',
       googleDriveUploadEndpoint: '',
       googleDriveUploadApiKey: '',
@@ -316,7 +317,10 @@ NOTIFY pgrst, 'reload schema';`;
     const loadSiteConfig = () => {
       try {
         const raw = localStorage.getItem(STORAGE_KEYS.siteConfig);
-        return raw ? { ...DEFAULT_SITE_CONFIG, ...JSON.parse(raw) } : { ...DEFAULT_SITE_CONFIG };
+        const merged = raw ? { ...DEFAULT_SITE_CONFIG, ...JSON.parse(raw) } : { ...DEFAULT_SITE_CONFIG };
+        if (!merged.googleDriveFolderUrl) merged.googleDriveFolderUrl = 'https://drive.google.com/drive/folders/135oTqt1H8g6SnaB_Rl0fPL6bGt5DmuLj?usp=drive_link';
+        if (!merged.googleDriveFolderId) merged.googleDriveFolderId = '135oTqt1H8g6SnaB_Rl0fPL6bGt5DmuLj';
+        return merged;
       } catch {
         return { ...DEFAULT_SITE_CONFIG };
       }
@@ -1011,6 +1015,30 @@ NOTIFY pgrst, 'reload schema';`;
       });
     }
 
+    const DRIVE_APPS_SCRIPT_CODE = `const TARGET_FOLDER_ID = '${folder_id}';
+
+function doPost(e) {
+  try {
+    const data = JSON.parse(e.postData.contents || '{}');
+    const folder = DriveApp.getFolderById(data.folderId || TARGET_FOLDER_ID);
+    const bytes = Utilities.base64Decode(data.base64Data || '');
+    const blob = Utilities.newBlob(bytes, data.mimeType || 'application/octet-stream', data.fileName || ('upload_' + Date.now()));
+    const file = folder.createFile(blob);
+    file.setDescription((data.caption || '') + (data.eventName ? ' | ' + data.eventName : ''));
+    file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+    const fileId = file.getId();
+    const driveUrl = file.getUrl();
+    const displayUrl = 'https://drive.google.com/thumbnail?id=' + fileId + '&sz=w1200';
+    return ContentService
+      .createTextOutput(JSON.stringify({ ok: true, fileId: fileId, driveUrl: driveUrl, displayUrl: displayUrl }))
+      .setMimeType(ContentService.MimeType.JSON);
+  } catch (err) {
+    return ContentService
+      .createTextOutput(JSON.stringify({ ok: false, error: err.message }))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+}`;
+
     async function uploadFileToDriveEndpoint(file, caption, eventName) {
       const endpoint = (state.siteConfig.googleDriveUploadEndpoint || '').trim();
       if (!endpoint) return null;
@@ -1025,6 +1053,7 @@ NOTIFY pgrst, 'reload schema';`;
           base64Data,
           caption,
           eventName,
+          folderId: state.siteConfig.googleDriveFolderId || '135oTqt1H8g6SnaB_Rl0fPL6bGt5DmuLj',
           apiKey: state.siteConfig.googleDriveUploadApiKey || '',
         }),
       });
@@ -2009,6 +2038,15 @@ NOTIFY pgrst, 'reload schema';`;
                     <input id="cfg-googleDriveUploadApiKey" type="text" value="${escapeHtml(cfg.googleDriveUploadApiKey || '')}" placeholder="Optional shared secret" class="w-full px-4 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-sm focus:outline-none focus:border-blue-500" />
                   </div>
                 </div>
+                <div class="pt-3 border-t border-blue-500/20">
+                  <div class="flex items-center justify-between gap-2 mb-2">
+                    <span class="text-xs font-semibold text-blue-200">Google Apps Script (Is Folder Mein Seedha Save Karne Ke Liye)</span>
+                    <button type="button" onclick="copyTextToClipboard(DRIVE_APPS_SCRIPT_CODE, () => showToast('Apps Script code copied!', 'success'))" class="px-3 py-1 rounded-lg bg-blue-600/30 hover:bg-blue-600/50 border border-blue-400/30 text-xs font-semibold text-blue-100 flex items-center gap-1.5">
+                      <i data-lucide="copy" class="w-3.5 h-3.5"></i> Copy Script
+                    </button>
+                  </div>
+                  <pre class="p-3.5 rounded-xl bg-black/65 border border-white/10 text-[11px] text-emerald-300 overflow-x-auto max-h-48">${escapeHtml(DRIVE_APPS_SCRIPT_CODE)}</pre>
+                </div>
               </div>
 
               <div class="flex flex-col sm:flex-row items-center justify-end gap-3 pt-4 border-t border-white/10">
@@ -2500,4 +2538,3 @@ NOTIFY pgrst, 'reload schema';`;
   </script>
 </body>
 </html>
-
