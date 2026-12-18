@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AURA AFTER | Neon Edition 2026</title>
+  <title>AFTER PARTY | Neon Edition 2026</title>
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Google Font: Inter -->
@@ -80,10 +80,10 @@
           <i data-lucide="sparkles" class="w-5 h-5 text-white"></i>
         </div>
         <div class="text-left">
-          <div class="text-lg font-extrabold tracking-widest bg-gradient-to-r from-white via-purple-200 to-blue-300 bg-clip-text text-transparent">
-            AURA AFTER
+          <div id="nav-brand-name" class="text-lg font-extrabold tracking-widest bg-gradient-to-r from-white via-purple-200 to-blue-300 bg-clip-text text-transparent">
+            AFTER PARTY
           </div>
-          <div class="text-[10px] tracking-[0.22em] text-violet-400 uppercase font-semibold -mt-0.5">
+          <div id="nav-brand-tagline" class="text-[10px] tracking-[0.22em] text-violet-400 uppercase font-semibold -mt-0.5">
             Neon Edition 2026
           </div>
         </div>
@@ -120,12 +120,30 @@
     // ==========================================
     // EVENT METADATA & STORAGE KEYS
     // ==========================================
-    const EVENT_CONFIG = {
-      name: 'AURA AFTER',
+    const DEFAULT_SITE_CONFIG = {
+      brandName: 'AFTER PARTY',
       tagline: 'Neon Edition 2026',
+      liveBadgeText: 'Live Registration Open • Official Portal',
+      heroLine1: "THE NIGHT DOESN'T",
+      heroLine2: 'END HERE.',
+      heroDescription: "Register now to reserve your spot at Bhopal's premier after-party. Receive your unique Booking ID instantly while payments and passes are securely verified by the event team.",
       date: 'Saturday, Dec 26, 2026',
       time: '10:30 PM – 04:00 AM',
       venue: 'Skyline Vault Rooftop, Bhopal',
+      registerBtnText: 'Register Now',
+      galleryBtnText: 'View Gallery',
+      gallerySubLabel: 'After-Party Memories',
+      galleryTitle: 'Photo Gallery',
+      feedbackSubLabel: 'Student Voices',
+      feedbackTitle: 'Approved Feedback',
+      footerText: 'Skyline Vault Rooftop, Bhopal',
+    };
+
+    const STORAGE_KEYS = {
+      students: 'aura_empty_students',
+      feedback: 'aura_empty_feedback',
+      gallery: 'aura_empty_gallery',
+      siteConfig: 'aura_site_config',
     };
 
     const STORAGE_KEYS = {
@@ -135,8 +153,8 @@
     };
 
     const ENV_SNIPPET = `# .env.local (Frontend - safe to expose anon key with RLS)
-VITE_SUPABASE_URL=https://your-project-id.supabase.co
-VITE_SUPABASE_ANON_KEY=your-public-anon-key-here
+VITE_SUPABASE_URL=https://drwbdaenxebstlueykpd.supabase.co
+VITE_SUPABASE_ANON_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRyd2JkYWVueGVic3RsdWV5a3BkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc1NzY1NzgsImV4cCI6MjExMzE1MjU3OH0.w3MOjT3oKJxZ0GEbYBQT3ntc4lNPOZpiFnMFfEGSMGM
 
 # NEVER expose SUPABASE_SERVICE_ROLE_KEY in frontend code!`;
 
@@ -269,13 +287,23 @@ ALTER PUBLICATION supabase_realtime ADD TABLE public.feedback;`;
       }
     };
 
+    const loadSiteConfig = () => {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEYS.siteConfig);
+        return raw ? { ...DEFAULT_SITE_CONFIG, ...JSON.parse(raw) } : { ...DEFAULT_SITE_CONFIG };
+      } catch {
+        return { ...DEFAULT_SITE_CONFIG };
+      }
+    };
+
     const state = {
       activeView: 'home', // 'home' | 'admin-login' | 'admin-dashboard'
-      adminTab: 'overview', // 'overview' | 'gallery' | 'feedback' | 'supabase'
+      adminTab: 'overview', // 'overview' | 'settings' | 'gallery' | 'feedback' | 'supabase'
       isAdminAuth: false,
       adminEmail: '',
       mobileMenuOpen: false,
 
+      siteConfig: loadSiteConfig(),
       students: loadStorage(STORAGE_KEYS.students),
       gallery: loadStorage(STORAGE_KEYS.gallery),
       feedbacks: loadStorage(STORAGE_KEYS.feedback),
@@ -514,8 +542,41 @@ ALTER PUBLICATION supabase_realtime ADD TABLE public.feedback;`;
         state.adminEmail = email;
         state.activeView = 'admin-dashboard';
         render();
-        showToast('Signed in to AURA AFTER Admin Console.', 'success');
+        showToast(`Signed in to ${state.siteConfig.brandName} Admin Console.`, 'success');
       }, 450);
+    }
+
+    function handleSaveSiteSettings(e) {
+      e.preventDefault();
+      const updated = {
+        brandName: document.getElementById('cfg-brandName').value.trim() || DEFAULT_SITE_CONFIG.brandName,
+        tagline: document.getElementById('cfg-tagline').value.trim() || DEFAULT_SITE_CONFIG.tagline,
+        liveBadgeText: document.getElementById('cfg-liveBadgeText').value.trim() || DEFAULT_SITE_CONFIG.liveBadgeText,
+        heroLine1: document.getElementById('cfg-heroLine1').value.trim() || DEFAULT_SITE_CONFIG.heroLine1,
+        heroLine2: document.getElementById('cfg-heroLine2').value.trim() || DEFAULT_SITE_CONFIG.heroLine2,
+        heroDescription: document.getElementById('cfg-heroDescription').value.trim() || DEFAULT_SITE_CONFIG.heroDescription,
+        date: document.getElementById('cfg-date').value.trim() || DEFAULT_SITE_CONFIG.date,
+        time: document.getElementById('cfg-time').value.trim() || DEFAULT_SITE_CONFIG.time,
+        venue: document.getElementById('cfg-venue').value.trim() || DEFAULT_SITE_CONFIG.venue,
+        registerBtnText: document.getElementById('cfg-registerBtnText').value.trim() || DEFAULT_SITE_CONFIG.registerBtnText,
+        galleryBtnText: document.getElementById('cfg-galleryBtnText').value.trim() || DEFAULT_SITE_CONFIG.galleryBtnText,
+        gallerySubLabel: document.getElementById('cfg-gallerySubLabel').value.trim() || DEFAULT_SITE_CONFIG.gallerySubLabel,
+        galleryTitle: document.getElementById('cfg-galleryTitle').value.trim() || DEFAULT_SITE_CONFIG.galleryTitle,
+        feedbackSubLabel: document.getElementById('cfg-feedbackSubLabel').value.trim() || DEFAULT_SITE_CONFIG.feedbackSubLabel,
+        feedbackTitle: document.getElementById('cfg-feedbackTitle').value.trim() || DEFAULT_SITE_CONFIG.feedbackTitle,
+        footerText: document.getElementById('cfg-footerText').value.trim() || DEFAULT_SITE_CONFIG.footerText,
+      };
+      state.siteConfig = updated;
+      saveStorage(STORAGE_KEYS.siteConfig, updated);
+      render();
+      showToast('Site settings saved! Front page updated live.', 'success');
+    }
+
+    function handleResetSiteSettings() {
+      state.siteConfig = { ...DEFAULT_SITE_CONFIG };
+      saveStorage(STORAGE_KEYS.siteConfig, state.siteConfig);
+      render();
+      showToast('Site settings reset to defaults.', 'info');
     }
 
     function handleRegisterSubmit(e) {
@@ -642,7 +703,7 @@ ALTER PUBLICATION supabase_realtime ADD TABLE public.feedback;`;
       e.preventDefault();
       const url = document.getElementById('gallery-url').value.trim();
       const caption = document.getElementById('gallery-caption').value.trim();
-      const eventName = document.getElementById('gallery-event').value.trim() || EVENT_CONFIG.tagline;
+      const eventName = document.getElementById('gallery-event').value.trim() || state.siteConfig.tagline;
       if (!url || !caption) return;
 
       const photo = {
@@ -750,6 +811,13 @@ ALTER PUBLICATION supabase_realtime ADD TABLE public.feedback;`;
     // RENDERERS
     // ==========================================
     function renderHeader() {
+      const cfg = state.siteConfig;
+      document.title = `${cfg.brandName} | ${cfg.tagline}`;
+      const navBrandName = document.getElementById('nav-brand-name');
+      const navBrandTagline = document.getElementById('nav-brand-tagline');
+      if (navBrandName) navBrandName.textContent = cfg.brandName;
+      if (navBrandTagline) navBrandTagline.textContent = cfg.tagline;
+
       const desktopAuth = document.getElementById('desktop-auth-actions');
       if (state.isAdminAuth) {
         desktopAuth.innerHTML = `
@@ -790,6 +858,7 @@ ALTER PUBLICATION supabase_realtime ADD TABLE public.feedback;`;
     }
 
     function renderHomeView() {
+      const cfg = state.siteConfig;
       const approvedFeedback = state.feedbacks.filter((f) => f.status === 'Approved');
       const galleryEvents = ['All', ...Array.from(new Set(state.gallery.map((g) => g.eventName).filter(Boolean)))];
       const filteredGallery = state.galleryFilter === 'All'
@@ -804,7 +873,43 @@ ALTER PUBLICATION supabase_realtime ADD TABLE public.feedback;`;
             <div class="relative max-w-4xl mx-auto text-center flex flex-col items-center">
               <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/5 border border-violet-500/30 backdrop-blur-md text-xs sm:text-sm font-medium text-violet-200 mb-6 shadow-[0_0_25px_rgba(139,92,246,0.2)]">
                 <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-                Live Registration Open • Official Portal
+                ${escapeHtml(cfg.liveBadgeText)}
+              </div>
+              <h1 class="text-4xl sm:text-6xl lg:text-7xl font-black tracking-tight leading-[1.08] mb-6">
+                <span class="bg-gradient-to-r from-white via-purple-100 to-white bg-clip-text text-transparent">${escapeHtml(cfg.heroLine1)}</span><br />
+                <span class="bg-gradient-to-r from-violet-400 via-fuchsia-400 to-blue-400 bg-clip-text text-transparent drop-shadow-[0_0_32px_rgba(168,85,247,0.35)]">${escapeHtml(cfg.heroLine2)}</span>
+              </h1>
+              <p class="max-w-2xl text-base sm:text-lg text-zinc-300 leading-relaxed mb-8">
+                ${escapeHtml(cfg.heroDescription)}
+              </p>
+              <div class="flex flex-wrap items-center justify-center gap-3 mb-10">
+                <div class="flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-white/5 border border-white/10 backdrop-blur-md text-sm text-zinc-200">
+                  <i data-lucide="calendar" class="w-4 h-4 text-violet-400"></i> ${escapeHtml(cfg.date)}
+                </div>
+                <div class="flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-white/5 border border-white/10 backdrop-blur-md text-sm text-zinc-200">
+                  <i data-lucide="clock" class="w-4 h-4 text-blue-400"></i> ${escapeHtml(cfg.time)}
+                </div>
+                <div class="flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-white/5 border border-white/10 backdrop-blur-md text-sm text-zinc-200">
+                  <i data-lucide="map-pin" class="w-4 h-4 text-fuchsia-400"></i> ${escapeHtml(cfg.venue)}
+                </div>
+              </div>
+              <div class="flex flex-col sm:flex-row items-center gap-4 w-full sm:w-auto">
+                <button onclick="openRegisterModal()" class="w-full sm:w-auto px-8 py-4 rounded-2xl bg-gradient-to-r from-violet-600 via-purple-600 to-blue-600 hover:from-violet-500 hover:to-blue-500 text-white font-bold text-base shadow-[0_0_35px_rgba(139,92,246,0.55)] hover:shadow-[0_0_45px_rgba(139,92,246,0.75)] transition-all hover:-translate-y-0.5 flex items-center justify-center gap-2">
+                  <i data-lucide="zap" class="w-5 h-5 fill-white"></i> ${escapeHtml(cfg.registerBtnText)}
+                </button>
+                <button onclick="scrollToSection('gallery')" class="w-full sm:w-auto px-8 py-4 rounded-2xl bg-white/5 hover:bg-white/10 border border-white/15 backdrop-blur-md text-white font-semibold text-base transition-all flex items-center justify-center gap-2">
+                  ${escapeHtml(cfg.galleryBtnText)} <i data-lucide="chevron-right" class="w-4 h-4"></i>
+                </button>
+              </div>
+            </div>
+          </section>
+
+          <!-- PHOTO GALLERY SECTION -->
+          <section id="gallery" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-24 border-t border-white/5">
+            <div class="flex flex-col sm:flex-row sm:items-end justify-between mb-10 gap-4">
+              <div>
+                <div class="text-xs font-bold tracking-[0.25em] text-blue-400 uppercase mb-3">${escapeHtml(cfg.gallerySubLabel)}</div>
+                <h2 class="text-3xl sm:text-4xl font-extrabold text-white">${escapeHtml(cfg.galleryTitle)}</h2>
               </div>
               <h1 class="text-4xl sm:text-6xl lg:text-7xl font-black tracking-tight leading-[1.08] mb-6">
                 <span class="bg-gradient-to-r from-white via-purple-100 to-white bg-clip-text text-transparent">THE NIGHT DOESN'T</span><br />
@@ -890,8 +995,8 @@ ALTER PUBLICATION supabase_realtime ADD TABLE public.feedback;`;
           <section id="feedback" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-24 border-t border-white/5">
             <div class="grid grid-cols-1 lg:grid-cols-12 gap-12 items-start">
               <div class="lg:col-span-7">
-                <div class="text-xs font-bold tracking-[0.25em] text-fuchsia-400 uppercase mb-3">Student Voices</div>
-                <h2 class="text-3xl sm:text-4xl font-extrabold text-white mb-4">Approved Feedback</h2>
+                <div class="text-xs font-bold tracking-[0.25em] text-fuchsia-400 uppercase mb-3">${escapeHtml(cfg.feedbackSubLabel)}</div>
+                <h2 class="text-3xl sm:text-4xl font-extrabold text-white mb-4">${escapeHtml(cfg.feedbackTitle)}</h2>
                 <p class="text-zinc-400 mb-8">Only feedback approved by the admin is displayed publicly.</p>
                 ${
                   approvedFeedback.length === 0
@@ -966,9 +1071,9 @@ ALTER PUBLICATION supabase_realtime ADD TABLE public.feedback;`;
             <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-sm text-zinc-400">
               <div class="flex items-center gap-2.5">
                 <i data-lucide="sparkles" class="w-4 h-4 text-violet-400"></i>
-                <span class="font-bold tracking-widest text-white">AURA AFTER</span>
+                <span class="font-bold tracking-widest text-white">${escapeHtml(cfg.brandName)}</span>
                 <span class="text-zinc-600">•</span>
-                <span>${EVENT_CONFIG.venue}</span>
+                <span>${escapeHtml(cfg.footerText)}</span>
               </div>
               <div class="flex items-center gap-5">
                 <button onclick="scrollToSection('home')" class="hover:text-white transition-colors">Home</button>
@@ -1019,6 +1124,7 @@ ALTER PUBLICATION supabase_realtime ADD TABLE public.feedback;`;
 
       const tabs = [
         { id: 'overview', label: 'Overview', icon: 'users' },
+        { id: 'settings', label: 'Site Settings', icon: 'sliders-horizontal' },
         { id: 'gallery', label: 'Gallery', icon: 'image' },
         { id: 'feedback', label: 'Feedback', icon: 'message-square' },
         { id: 'supabase', label: 'Supabase SQL', icon: 'database' },
@@ -1065,6 +1171,108 @@ ALTER PUBLICATION supabase_realtime ADD TABLE public.feedback;`;
             <div id="students-table-wrapper" class="rounded-3xl bg-white/[0.03] border border-white/10 overflow-hidden backdrop-blur-xl"></div>
           </div>
         `;
+      } else if (state.adminTab === 'settings') {
+        const cfg = state.siteConfig;
+        tabContent = `
+          <form onsubmit="handleSaveSiteSettings(event)" class="space-y-6 animate-fade-in">
+            <div class="p-6 sm:p-8 rounded-3xl bg-white/[0.04] border border-white/10 backdrop-blur-xl space-y-6">
+              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-white/10">
+                <div>
+                  <h2 class="text-xl font-bold text-white flex items-center gap-2">
+                    <i data-lucide="sliders-horizontal" class="w-5 h-5 text-violet-400"></i>
+                    Live Front-Page Editor
+                  </h2>
+                  <p class="text-xs text-zinc-400 mt-1">Changes save to localStorage and update the Navbar, Hero, Gallery, Feedback, Register modal, and Footer immediately.</p>
+                </div>
+                <button type="button" onclick="setView('home')" class="px-4 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 text-xs font-semibold text-violet-200 flex items-center gap-2 shrink-0">
+                  <i data-lucide="external-link" class="w-3.5 h-3.5"></i> Preview Homepage
+                </button>
+              </div>
+
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label class="block text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-1.5">Brand / Event Name</label>
+                  <input id="cfg-brandName" type="text" value="${escapeHtml(cfg.brandName)}" class="w-full px-4 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-sm focus:outline-none focus:border-violet-500" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-1.5">Tagline</label>
+                  <input id="cfg-tagline" type="text" value="${escapeHtml(cfg.tagline)}" class="w-full px-4 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-sm focus:outline-none focus:border-violet-500" />
+                </div>
+                <div class="md:col-span-2">
+                  <label class="block text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-1.5">Top Live Badge Text</label>
+                  <input id="cfg-liveBadgeText" type="text" value="${escapeHtml(cfg.liveBadgeText)}" class="w-full px-4 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-sm focus:outline-none focus:border-violet-500" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-1.5">Hero Heading Line 1</label>
+                  <input id="cfg-heroLine1" type="text" value="${escapeHtml(cfg.heroLine1)}" class="w-full px-4 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-sm focus:outline-none focus:border-violet-500" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-1.5">Hero Heading Line 2</label>
+                  <input id="cfg-heroLine2" type="text" value="${escapeHtml(cfg.heroLine2)}" class="w-full px-4 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-sm focus:outline-none focus:border-violet-500" />
+                </div>
+                <div class="md:col-span-2">
+                  <label class="block text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-1.5">Hero Description</label>
+                  <textarea id="cfg-heroDescription" rows="3" class="w-full px-4 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-sm focus:outline-none focus:border-violet-500 resize-none">${escapeHtml(cfg.heroDescription)}</textarea>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2 border-t border-white/10">
+                <div>
+                  <label class="block text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-1.5">Event Date</label>
+                  <input id="cfg-date" type="text" value="${escapeHtml(cfg.date)}" class="w-full px-4 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-sm focus:outline-none focus:border-violet-500" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-1.5">Event Time</label>
+                  <input id="cfg-time" type="text" value="${escapeHtml(cfg.time)}" class="w-full px-4 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-sm focus:outline-none focus:border-violet-500" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-1.5">Venue</label>
+                  <input id="cfg-venue" type="text" value="${escapeHtml(cfg.venue)}" class="w-full px-4 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-sm focus:outline-none focus:border-violet-500" />
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 border-t border-white/10">
+                <div>
+                  <label class="block text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-1.5">Register Button Label</label>
+                  <input id="cfg-registerBtnText" type="text" value="${escapeHtml(cfg.registerBtnText)}" class="w-full px-4 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-sm focus:outline-none focus:border-violet-500" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-1.5">Gallery Button Label</label>
+                  <input id="cfg-galleryBtnText" type="text" value="${escapeHtml(cfg.galleryBtnText)}" class="w-full px-4 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-sm focus:outline-none focus:border-violet-500" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-1.5">Gallery Sub-Label</label>
+                  <input id="cfg-gallerySubLabel" type="text" value="${escapeHtml(cfg.gallerySubLabel)}" class="w-full px-4 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-sm focus:outline-none focus:border-violet-500" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-1.5">Gallery Title</label>
+                  <input id="cfg-galleryTitle" type="text" value="${escapeHtml(cfg.galleryTitle)}" class="w-full px-4 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-sm focus:outline-none focus:border-violet-500" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-1.5">Feedback Sub-Label</label>
+                  <input id="cfg-feedbackSubLabel" type="text" value="${escapeHtml(cfg.feedbackSubLabel)}" class="w-full px-4 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-sm focus:outline-none focus:border-violet-500" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-1.5">Feedback Title</label>
+                  <input id="cfg-feedbackTitle" type="text" value="${escapeHtml(cfg.feedbackTitle)}" class="w-full px-4 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-sm focus:outline-none focus:border-violet-500" />
+                </div>
+                <div class="md:col-span-2">
+                  <label class="block text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-1.5">Footer Text</label>
+                  <input id="cfg-footerText" type="text" value="${escapeHtml(cfg.footerText)}" class="w-full px-4 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-sm focus:outline-none focus:border-violet-500" />
+                </div>
+              </div>
+
+              <div class="flex flex-col sm:flex-row items-center justify-end gap-3 pt-4 border-t border-white/10">
+                <button type="button" onclick="handleResetSiteSettings()" class="w-full sm:w-auto px-5 py-3 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-zinc-300 text-sm font-semibold flex items-center justify-center gap-2">
+                  <i data-lucide="rotate-ccw" class="w-4 h-4"></i> Reset to Default
+                </button>
+                <button type="submit" class="w-full sm:w-auto px-6 py-3 rounded-xl bg-gradient-to-r from-violet-600 to-blue-600 hover:from-violet-500 hover:to-blue-500 text-white text-sm font-bold shadow-[0_0_25px_rgba(139,92,246,0.35)] flex items-center justify-center gap-2">
+                  <i data-lucide="save" class="w-4 h-4"></i> Save Changes
+                </button>
+              </div>
+            </div>
+          </form>
+        `;
       } else if (state.adminTab === 'gallery') {
         tabContent = `
           <div class="space-y-6 animate-fade-in">
@@ -1079,7 +1287,7 @@ ALTER PUBLICATION supabase_realtime ADD TABLE public.feedback;`;
               </div>
               <div>
                 <label class="text-xs text-zinc-400">Event Name</label>
-                <input id="gallery-event" type="text" value="${escapeHtml(EVENT_CONFIG.tagline)}" class="w-full mt-1 px-4 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-sm focus:outline-none focus:border-violet-500" />
+                <input id="gallery-event" type="text" value="${escapeHtml(state.siteConfig.tagline)}" class="w-full mt-1 px-4 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-sm focus:outline-none focus:border-violet-500" />
               </div>
               <button type="submit" class="py-2.5 px-4 rounded-xl bg-violet-600 hover:bg-violet-500 text-white font-semibold text-sm flex items-center justify-center gap-2">
                 <i data-lucide="upload" class="w-4 h-4"></i> Add Photo
@@ -1297,7 +1505,7 @@ ALTER PUBLICATION supabase_realtime ADD TABLE public.feedback;`;
           <div class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
             <div class="w-full max-w-md p-6 sm:p-8 rounded-3xl bg-[#0B0B14] border border-white/15 shadow-2xl animate-fade-in">
               <div class="flex items-center justify-between mb-5">
-                <h3 class="text-xl font-extrabold text-white">${s ? 'Spot Reserved!' : 'Register for Aura After'}</h3>
+                <h3 class="text-xl font-extrabold text-white">${s ? 'Spot Reserved!' : `Register for ${escapeHtml(state.siteConfig.brandName)}`}</h3>
                 <button onclick="closeModal()" class="text-zinc-400 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
               </div>
               ${
