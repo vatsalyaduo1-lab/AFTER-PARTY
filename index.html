@@ -247,10 +247,10 @@ DROP POLICY IF EXISTS "Public read approved feedback" ON public.feedback;
 CREATE POLICY "Public read approved feedback" ON public.feedback FOR SELECT USING (status = 'Approved');
 
 DROP POLICY IF EXISTS "Public submit feedback" ON public.feedback;
-CREATE POLICY "Public submit feedback" ON public.feedback FOR INSERT WITH CHECK (status = 'Pending');
+CREATE POLICY "Public submit feedback" ON public.feedback FOR INSERT TO anon, authenticated WITH CHECK (status = 'Pending');
 
 DROP POLICY IF EXISTS "Public can register students" ON public.students;
-CREATE POLICY "Public can register students" ON public.students FOR INSERT WITH CHECK (true);
+CREATE POLICY "Public can register students" ON public.students FOR INSERT TO anon, authenticated WITH CHECK (true);
 
 DROP POLICY IF EXISTS "Admin manage site_config" ON public.site_config;
 CREATE POLICY "Admin manage site_config" ON public.site_config FOR ALL TO authenticated
@@ -281,6 +281,7 @@ AS $$
   SELECT count(*)::integer FROM public.students;
 $$;
 
+GRANT USAGE ON SCHEMA public TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.get_live_registration_count() TO anon, authenticated;
 GRANT SELECT ON public.site_config, public.gallery, public.feedback TO anon, authenticated;
 GRANT INSERT ON public.feedback, public.students TO anon, authenticated;
@@ -323,7 +324,7 @@ GRANT ALL ON public.site_config, public.gallery, public.feedback, public.student
       mobileMenuOpen: false,
 
       siteConfig: loadSiteConfig(),
-      students: loadStorage(STORAGE_KEYS.students, []),
+      students: [],
       liveStudentCount: 0,
       gallery: loadStorage(STORAGE_KEYS.gallery, []),
       feedbacks: loadStorage(STORAGE_KEYS.feedback, []),
@@ -393,8 +394,8 @@ GRANT ALL ON public.site_config, public.gallery, public.feedback, public.student
         }
 
         // 4. Live Public Registration Count
-        const { data: countData } = await supabaseClient.rpc('get_live_registration_count');
-        if (typeof countData === 'number') {
+        const { data: countData, error: countErr } = await supabaseClient.rpc('get_live_registration_count');
+        if (!countErr && typeof countData === 'number') {
           state.liveStudentCount = countData;
         }
 
@@ -424,8 +425,9 @@ GRANT ALL ON public.site_config, public.gallery, public.feedback, public.student
               paymentDate: s.payment_date || '',
             }));
             state.liveStudentCount = state.students.length;
-            saveStorage(STORAGE_KEYS.students, state.students);
           }
+        } else {
+          state.students = [];
         }
 
         render();
@@ -467,11 +469,6 @@ GRANT ALL ON public.site_config, public.gallery, public.feedback, public.student
         .replace(/>/g, '&gt;')
         .replace(/"/g, '&quot;')
         .replace(/'/g, '&#039;');
-
-    const generateId = () =>
-      (window.crypto && crypto.randomUUID)
-        ? crypto.randomUUID()
-        : 'id-' + Date.now() + '-' + Math.random().toString(36).slice(2, 9);
 
     const generateBookingId = () => {
       const random = Math.floor(1000 + Math.random() * 9000);
@@ -863,76 +860,56 @@ GRANT ALL ON public.site_config, public.gallery, public.feedback, public.student
         return;
       }
 
+      if (!supabaseClient) {
+        errorBox.textContent = 'Supabase connection unavailable. Refresh and try again.';
+        errorBox.classList.remove('hidden');
+        return;
+      }
+
+      errorBox.classList.add('hidden');
       const bookingId = generateBookingId();
       const nowDate = new Date().toISOString().slice(0, 10);
 
-      if (supabaseClient) {
-        const { data, error } = await supabaseClient
-          .from('students')
-          .insert([{
-            booking_id: bookingId,
-            full_name: fullName,
-            phone: cleanedPhone,
-            college,
-            email,
-            registration_date: nowDate,
-            payment_status: 'Pending',
-          }])
-          .select()
-          .single();
-
-        if (error) {
-          errorBox.textContent = error.code === '23505'
-            ? 'This phone number is already registered.'
-            : error.message;
-          errorBox.classList.remove('hidden');
-          return;
-        }
-
-        const mapped = {
-          id: data.id,
-          bookingId: data.booking_id,
-          fullName: data.full_name,
-          phone: data.phone,
-          college: data.college || '',
-          email: data.email || '',
-          registrationDate: data.registration_date,
-          createdAt: data.created_at,
-          totalFee: 0, tokenAmount: 0, amountReceived: 0, remainingBalance: 0,
-          paymentStatus: 'Pending', paymentMethod: '', transactionId: '', paymentDate: '',
-        };
-
-        state.registrationSuccess = mapped;
-        await loadGlobalDataFromSupabase();
-        renderModal();
-        showToast(`Registered! Booking ID: ${mapped.bookingId}`, 'success');
-      } else {
-        if (state.students.some((s) => s.phone === cleanedPhone)) {
-          errorBox.textContent = 'This phone number is already registered.';
-          errorBox.classList.remove('hidden');
-          return;
-        }
-        const now = new Date().toISOString();
-        const newStudent = {
-          id: generateId(),
-          bookingId,
-          fullName,
+      const { data, error } = await supabaseClient
+        .from('students')
+        .insert([{
+          booking_id: bookingId,
+          full_name: fullName,
           phone: cleanedPhone,
           college,
           email,
-          registrationDate: nowDate,
-          createdAt: now,
-          totalFee: 0, tokenAmount: 0, amountReceived: 0, remainingBalance: 0,
-          paymentStatus: 'Pending', paymentMethod: '', transactionId: '', paymentDate: '',
-        };
-        state.students = [newStudent, ...state.students];
-        state.liveStudentCount = state.students.length;
-        saveStorage(STORAGE_KEYS.students, state.students);
-        state.registrationSuccess = newStudent;
-        renderModal();
-        renderApp();
-        showToast(`Registered! Booking ID: ${newStudent.bookingId}`, 'success');
+          registration_date: nowDate,
+          payment_status: 'Pending',
+        }])
+        .select()
+        .single();
+
+      if (error) {
+        errorBox.textContent = error.code === '23505'
+          ? 'This phone number is already registered.'
+          : (error.message || 'Registration failed.');
+        errorBox.classList.remove('hidden');
+        showToast(errorBox.textContent, 'error');
+        return;
       }
+
+      const mapped = {
+        id: data.id,
+        bookingId: data.booking_id,
+        fullName: data.full_name,
+        phone: data.phone,
+        college: data.college || '',
+        email: data.email || '',
+        registrationDate: data.registration_date,
+        createdAt: data.created_at,
+        totalFee: 0, tokenAmount: 0, amountReceived: 0, remainingBalance: 0,
+        paymentStatus: 'Pending', paymentMethod: '', transactionId: '', paymentDate: '',
+      };
+
+      state.registrationSuccess = mapped;
+      await loadGlobalDataFromSupabase();
+      renderModal();
+      showToast(`Registered! Booking ID: ${mapped.bookingId}`, 'success');
     }
 
     async function handleFeedbackSubmit(e) {
@@ -941,36 +918,29 @@ GRANT ALL ON public.site_config, public.gallery, public.feedback, public.student
       const comment = document.getElementById('fb-comment').value.trim();
       if (!studentName || !comment) return;
 
-      if (supabaseClient) {
-        const { error } = await supabaseClient
-          .from('feedback')
-          .insert({
-            student_name: studentName,
-            rating: state.feedbackRating,
-            comment,
-            status: 'Pending',
-          });
-        if (error) {
-          showToast('Could not submit feedback: ' + error.message, 'error');
-          return;
-        }
-        await loadGlobalDataFromSupabase();
-      } else {
-        const newFb = {
-          id: generateId(),
-          studentName,
+      if (!supabaseClient) {
+        showToast('Supabase connection unavailable. Refresh and try again.', 'error');
+        return;
+      }
+
+      const { error } = await supabaseClient
+        .from('feedback')
+        .insert({
+          student_name: studentName,
           rating: state.feedbackRating,
           comment,
           status: 'Pending',
-          createdAt: new Date().toISOString(),
-        };
-        state.feedbacks = [newFb, ...state.feedbacks];
-        saveStorage(STORAGE_KEYS.feedback, state.feedbacks);
+        });
+
+      if (error) {
+        showToast('Could not submit feedback: ' + error.message, 'error');
+        return;
       }
 
       state.feedbackRating = 5;
       e.target.reset();
       setFeedbackRating(5);
+      await loadGlobalDataFromSupabase();
       showToast('Feedback submitted! It will appear once approved by admin.', 'success');
     }
 
@@ -994,58 +964,53 @@ GRANT ALL ON public.site_config, public.gallery, public.feedback, public.student
       const paymentDate = document.getElementById('pay-date').value || null;
       const remainingBalance = Math.max(totalFee - amountReceived, 0);
 
-      if (supabaseClient) {
-        const { error } = await supabaseClient
-          .from('students')
-          .update({
-            total_fee: totalFee,
-            token_amount: tokenAmount,
-            amount_received: amountReceived,
-            remaining_balance: remainingBalance,
-            payment_status: paymentStatus,
-            payment_method: paymentMethod,
-            transaction_id: transactionId,
-            payment_date: paymentDate,
-          })
-          .eq('id', state.selectedStudent.id);
-
-        if (error) {
-          showToast('Payment update failed: ' + error.message, 'error');
-          return;
-        }
-        await loadGlobalDataFromSupabase();
-      } else {
-        state.students = state.students.map((s) =>
-          s.id === state.selectedStudent.id
-            ? { ...s, totalFee, tokenAmount, amountReceived, remainingBalance, paymentStatus, paymentMethod, transactionId, paymentDate: paymentDate || '' }
-            : s
-        );
-        saveStorage(STORAGE_KEYS.students, state.students);
-        render();
+      if (!supabaseClient) {
+        showToast('Supabase connection unavailable.', 'error');
+        return;
       }
+
+      const { error } = await supabaseClient
+        .from('students')
+        .update({
+          total_fee: totalFee,
+          token_amount: tokenAmount,
+          amount_received: amountReceived,
+          remaining_balance: remainingBalance,
+          payment_status: paymentStatus,
+          payment_method: paymentMethod,
+          transaction_id: transactionId,
+          payment_date: paymentDate,
+        })
+        .eq('id', state.selectedStudent.id);
+
+      if (error) {
+        showToast('Payment update failed: ' + error.message, 'error');
+        return;
+      }
+
+      await loadGlobalDataFromSupabase();
       closeModal();
-      showToast('Payment details updated.', 'success');
+      showToast('Payment details saved to Supabase!', 'success');
     }
 
     async function confirmDeleteStudent() {
       if (!state.selectedStudent) return;
-      if (supabaseClient) {
-        const { error } = await supabaseClient
-          .from('students')
-          .delete()
-          .eq('id', state.selectedStudent.id);
-
-        if (error) {
-          showToast('Delete failed: ' + error.message, 'error');
-          return;
-        }
-        await loadGlobalDataFromSupabase();
-      } else {
-        state.students = state.students.filter((s) => s.id !== state.selectedStudent.id);
-        state.liveStudentCount = state.students.length;
-        saveStorage(STORAGE_KEYS.students, state.students);
-        render();
+      if (!supabaseClient) {
+        showToast('Supabase connection unavailable.', 'error');
+        return;
       }
+
+      const { error } = await supabaseClient
+        .from('students')
+        .delete()
+        .eq('id', state.selectedStudent.id);
+
+      if (error) {
+        showToast('Delete failed: ' + error.message, 'error');
+        return;
+      }
+
+      await loadGlobalDataFromSupabase();
       closeModal();
       showToast('Student record deleted.', 'info');
     }
@@ -1057,72 +1022,74 @@ GRANT ALL ON public.site_config, public.gallery, public.feedback, public.student
       const eventName = document.getElementById('gallery-event').value.trim() || state.siteConfig.brandName;
       if (!url || !caption) return;
 
-      if (supabaseClient) {
-        const { error } = await supabaseClient
-          .from('gallery')
-          .insert({ url, caption, event_name: eventName });
-        if (error) {
-          showToast('Could not save photo: ' + error.message, 'error');
-          return;
-        }
-        await loadGlobalDataFromSupabase();
-      } else {
-        const photo = { id: generateId(), url, caption, eventName, createdAt: new Date().toISOString() };
-        state.gallery = [photo, ...state.gallery];
-        saveStorage(STORAGE_KEYS.gallery, state.gallery);
-        render();
+      if (!supabaseClient) {
+        showToast('Supabase connection unavailable.', 'error');
+        return;
       }
+
+      const { error } = await supabaseClient
+        .from('gallery')
+        .insert({ url, caption, event_name: eventName });
+
+      if (error) {
+        showToast('Could not save photo: ' + error.message, 'error');
+        return;
+      }
+
+      e.target.reset();
+      document.getElementById('gallery-event').value = state.siteConfig.brandName;
+      await loadGlobalDataFromSupabase();
       showToast('Photo added live to public gallery!', 'success');
     }
 
     async function confirmDeletePhoto() {
       if (!state.selectedPhoto) return;
       const photoId = state.selectedPhoto.id;
-      if (supabaseClient) {
-        const { error } = await supabaseClient.from('gallery').delete().eq('id', photoId);
-        if (error) {
-          showToast('Could not delete photo: ' + error.message, 'error');
-          return;
-        }
-        await loadGlobalDataFromSupabase();
-      } else {
-        state.gallery = state.gallery.filter((g) => g.id !== photoId);
-        saveStorage(STORAGE_KEYS.gallery, state.gallery);
+      if (!supabaseClient) {
+        showToast('Supabase connection unavailable.', 'error');
+        return;
       }
+
+      const { error } = await supabaseClient.from('gallery').delete().eq('id', photoId);
+      if (error) {
+        showToast('Could not delete photo: ' + error.message, 'error');
+        return;
+      }
+
+      await loadGlobalDataFromSupabase();
       closeModal();
-      render();
       showToast('Photo removed from gallery.', 'info');
     }
 
     async function updateFeedbackStatus(id, status) {
-      if (supabaseClient) {
-        const { error } = await supabaseClient.from('feedback').update({ status }).eq('id', id);
-        if (error) {
-          showToast('Could not update feedback: ' + error.message, 'error');
-          return;
-        }
-        await loadGlobalDataFromSupabase();
-      } else {
-        state.feedbacks = state.feedbacks.map((f) => (f.id === id ? { ...f, status } : f));
-        saveStorage(STORAGE_KEYS.feedback, state.feedbacks);
-        render();
+      if (!supabaseClient) {
+        showToast('Supabase connection unavailable.', 'error');
+        return;
       }
+
+      const { error } = await supabaseClient.from('feedback').update({ status }).eq('id', id);
+      if (error) {
+        showToast('Could not update feedback: ' + error.message, 'error');
+        return;
+      }
+
+      await loadGlobalDataFromSupabase();
       showToast(`Feedback ${status.toLowerCase()}.`, status === 'Approved' ? 'success' : 'info');
     }
 
     async function deleteFeedback(id) {
-      if (supabaseClient) {
-        const { error } = await supabaseClient.from('feedback').delete().eq('id', id);
-        if (error) {
-          showToast('Could not delete feedback: ' + error.message, 'error');
-          return;
-        }
-        await loadGlobalDataFromSupabase();
-      } else {
-        state.feedbacks = state.feedbacks.filter((f) => f.id !== id);
-        saveStorage(STORAGE_KEYS.feedback, state.feedbacks);
-        render();
+      if (!supabaseClient) {
+        showToast('Supabase connection unavailable.', 'error');
+        return;
       }
+
+      const { error } = await supabaseClient.from('feedback').delete().eq('id', id);
+      if (error) {
+        showToast('Could not delete feedback: ' + error.message, 'error');
+        return;
+      }
+
+      await loadGlobalDataFromSupabase();
       showToast('Feedback deleted.', 'info');
     }
 
@@ -1164,7 +1131,8 @@ GRANT ALL ON public.site_config, public.gallery, public.feedback, public.student
         s.paymentStatus, s.totalFee, s.tokenAmount, s.amountReceived, s.remainingBalance,
         s.paymentMethod || '', s.transactionId || '', s.paymentDate || ''
       ]);
-      const csvContent = [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
+      const csvContent = [headers.join(','), ...rows.map((r) => r.join(','))].join('
+');
       const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
