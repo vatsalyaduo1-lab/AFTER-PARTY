@@ -103,7 +103,7 @@
       <nav class="hidden md:flex items-center gap-7 text-sm font-medium text-zinc-300">
         <button onclick="scrollToSection('home')" class="hover:text-white transition-colors">Home</button>
         <button onclick="scrollToSection('status-board')" class="text-violet-300 hover:text-white font-semibold transition-colors">Status</button>
-        <button onclick="scrollToSection('highlights')" class="hover:text-white transition-colors">Highlights</button>
+
         <button onclick="scrollToSection('gallery')" class="hover:text-white transition-colors">Gallery</button>
         <button onclick="scrollToSection('feedback')" class="hover:text-white transition-colors">Feedback</button>
       </nav>
@@ -178,9 +178,15 @@ CREATE TABLE IF NOT EXISTS public.registrations (
   phone TEXT DEFAULT '',
   registration_status TEXT NOT NULL DEFAULT 'Registered' CHECK (registration_status IN ('Registered', 'Pending')),
   payment_status TEXT NOT NULL DEFAULT 'Not Done' CHECK (payment_status IN ('Done', 'Not Done')),
+  total_amount NUMERIC(12,2) NOT NULL DEFAULT 0,
+  paid_amount NUMERIC(12,2) NOT NULL DEFAULT 0,
   notes TEXT DEFAULT '',
   created_at TIMESTAMPTZ DEFAULT now()
 );
+
+ALTER TABLE public.registrations
+  ADD COLUMN IF NOT EXISTS total_amount NUMERIC(12,2) NOT NULL DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS paid_amount NUMERIC(12,2) NOT NULL DEFAULT 0;
 
 CREATE TABLE IF NOT EXISTS public.site_config (
   id INTEGER PRIMARY KEY DEFAULT 1 CHECK (id = 1),
@@ -357,15 +363,21 @@ NOTIFY pgrst, 'reload schema';`;
           .select('*')
           .order('created_at', { ascending: false });
         if (!regErr && Array.isArray(regRows)) {
-          state.registrations = regRows.map((r) => ({
-            id: r.id,
-            participantName: r.participant_name || '',
-            phone: r.phone || '',
-            registrationStatus: r.registration_status || 'Registered',
-            paymentStatus: r.payment_status || 'Not Done',
-            notes: r.notes || '',
-            createdAt: r.created_at,
-          }));
+          state.registrations = regRows.map((r) => {
+            const totalAmount = Math.max(0, Number(r.total_amount) || 0);
+            const paidAmount = Math.max(0, Number(r.paid_amount) || 0);
+            return {
+              id: r.id,
+              participantName: r.participant_name || '',
+              phone: r.phone || '',
+              registrationStatus: r.registration_status || 'Registered',
+              paymentStatus: r.payment_status || computePaymentStatus(totalAmount, paidAmount),
+              totalAmount,
+              paidAmount,
+              notes: r.notes || '',
+              createdAt: r.created_at,
+            };
+          });
           saveStorage(STORAGE_KEYS.registrations, state.registrations);
         }
 
@@ -439,6 +451,19 @@ NOTIFY pgrst, 'reload schema';`;
         .replace(/>/g, '&gt;')
         .replace(/"/g, '&quot;')
         .replace(/'/g, '&#039;');
+
+    const formatINR = (val) => {
+      const num = Number(val) || 0;
+      return '₹' + num.toLocaleString('en-IN', { maximumFractionDigits: 2 });
+    };
+
+    const computePaymentStatus = (totalAmt, paidAmt) => {
+      const total = Math.max(0, Number(totalAmt) || 0);
+      const paid = Math.max(0, Number(paidAmt) || 0);
+      if (total > 0 && paid >= total) return 'Done';
+      if (total === 0 && paid > 0) return 'Done';
+      return 'Not Done';
+    };
 
     const getPaymentBadgeClasses = (status) => {
       if (status === 'Done') {
@@ -814,6 +839,8 @@ NOTIFY pgrst, 'reload schema';`;
       const participantName = document.getElementById('add-reg-name').value.trim();
       const phone = document.getElementById('add-reg-phone').value.trim();
       const registrationStatus = document.getElementById('add-reg-status').value;
+      const totalAmount = Math.max(0, parseFloat(document.getElementById('add-reg-total-amount').value) || 0);
+      const paidAmount = Math.max(0, parseFloat(document.getElementById('add-reg-paid-amount').value) || 0);
       const paymentStatus = document.getElementById('add-reg-payment').value;
       const notes = document.getElementById('add-reg-notes').value.trim();
       const errorBox = document.getElementById('add-reg-error');
@@ -837,6 +864,8 @@ NOTIFY pgrst, 'reload schema';`;
           phone,
           registration_status: registrationStatus,
           payment_status: paymentStatus,
+          total_amount: totalAmount,
+          paid_amount: paidAmount,
           notes,
         }]);
 
@@ -858,6 +887,8 @@ NOTIFY pgrst, 'reload schema';`;
       const participantName = document.getElementById('edit-reg-name').value.trim();
       const phone = document.getElementById('edit-reg-phone').value.trim();
       const registrationStatus = document.getElementById('edit-reg-status').value;
+      const totalAmount = Math.max(0, parseFloat(document.getElementById('edit-reg-total-amount').value) || 0);
+      const paidAmount = Math.max(0, parseFloat(document.getElementById('edit-reg-paid-amount').value) || 0);
       const paymentStatus = document.getElementById('edit-reg-payment').value;
       const notes = document.getElementById('edit-reg-notes').value.trim();
 
@@ -873,6 +904,8 @@ NOTIFY pgrst, 'reload schema';`;
           phone,
           registration_status: registrationStatus,
           payment_status: paymentStatus,
+          total_amount: totalAmount,
+          paid_amount: paidAmount,
           notes,
         })
         .eq('id', state.selectedRegistration.id);
@@ -1090,15 +1123,23 @@ NOTIFY pgrst, 'reload schema';`;
         showToast('No registration records to export yet.', 'error');
         return;
       }
-      const headers = ['Participant Name', 'Phone', 'Registration Status', 'Payment Status', 'Notes', 'Created At'];
-      const rows = rowsData.map((r) => [
-        `"${(r.participantName || '').replace(/"/g, '""')}"`,
-        `"${(r.phone || '').replace(/"/g, '""')}"`,
-        r.registrationStatus,
-        r.paymentStatus,
-        `"${(r.notes || '').replace(/"/g, '""')}"`,
-        r.createdAt || '',
-      ]);
+      const headers = ['Participant Name', 'Phone', 'Registration Status', 'Payment Status', 'Total Amount', 'Paid Amount', 'Due Amount', 'Notes', 'Created At'];
+      const rows = rowsData.map((r) => {
+        const tot = Number(r.totalAmount) || 0;
+        const paid = Number(r.paidAmount) || 0;
+        const due = Math.max(0, tot - paid);
+        return [
+          `"${(r.participantName || '').replace(/"/g, '""')}"`,
+          `"${(r.phone || '').replace(/"/g, '""')}"`,
+          r.registrationStatus,
+          r.paymentStatus,
+          tot,
+          paid,
+          due,
+          `"${(r.notes || '').replace(/"/g, '""')}"`,
+          r.createdAt || '',
+        ];
+      });
       const csvContent = [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
       const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
       const url = URL.createObjectURL(blob);
@@ -1149,7 +1190,6 @@ NOTIFY pgrst, 'reload schema';`;
         mobileMenu.innerHTML = `
           <button onclick="scrollToSection('home')" class="py-2.5 px-3 text-left rounded-xl hover:bg-white/5 text-zinc-200">Home</button>
           <button onclick="scrollToSection('status-board')" class="py-2.5 px-3 text-left rounded-xl bg-violet-500/15 text-violet-200 font-semibold">Registration &amp; Payment Status</button>
-          <button onclick="scrollToSection('highlights')" class="py-2.5 px-3 text-left rounded-xl hover:bg-white/5 text-zinc-200">Highlights</button>
           <button onclick="scrollToSection('gallery')" class="py-2.5 px-3 text-left rounded-xl hover:bg-white/5 text-zinc-200">Gallery</button>
           <button onclick="scrollToSection('feedback')" class="py-2.5 px-3 text-left rounded-xl hover:bg-white/5 text-zinc-200">Feedback</button>
           <button onclick="setView('${state.isAdminAuth ? 'admin-dashboard' : 'admin-login'}')" class="py-2.5 px-3 text-left rounded-xl border border-white/10 text-violet-300 flex items-center gap-2">
@@ -1292,44 +1332,6 @@ NOTIFY pgrst, 'reload schema';`;
             </div>
 
             <div id="public-status-list-wrapper" class="rounded-3xl glass-card overflow-hidden"></div>
-          </section>
-
-          <!-- EVENT HIGHLIGHTS SECTION -->
-          <section id="highlights" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20 border-t border-white/5">
-            <div class="text-center mb-12">
-              <div class="text-xs font-bold tracking-[0.25em] text-violet-400 uppercase mb-3">Why You Can't Miss It</div>
-              <h2 class="text-3xl sm:text-4xl font-extrabold text-white">Night Highlights</h2>
-            </div>
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-              <div class="glass-card p-6 rounded-3xl transition-all hover:-translate-y-1">
-                <div class="w-12 h-12 rounded-2xl bg-fuchsia-500/15 border border-fuchsia-500/30 flex items-center justify-center mb-4">
-                  <i data-lucide="music" class="w-6 h-6 text-fuchsia-400"></i>
-                </div>
-                <h3 class="text-lg font-bold text-white mb-1.5">Live DJ &amp; Techno</h3>
-                <p class="text-sm text-zinc-400 leading-relaxed">High-energy Bollywood, EDM &amp; Techno sets till sunrise with concert-grade sound.</p>
-              </div>
-              <div class="glass-card p-6 rounded-3xl transition-all hover:-translate-y-1">
-                <div class="w-12 h-12 rounded-2xl bg-violet-500/15 border border-violet-500/30 flex items-center justify-center mb-4">
-                  <i data-lucide="sparkles" class="w-6 h-6 text-violet-400"></i>
-                </div>
-                <h3 class="text-lg font-bold text-white mb-1.5">Rooftop Vibe</h3>
-                <p class="text-sm text-zinc-400 leading-relaxed">UV lights, lasers, fog machines &amp; a dedicated photo booth under the Bhopal skyline.</p>
-              </div>
-              <div class="glass-card p-6 rounded-3xl transition-all hover:-translate-y-1">
-                <div class="w-12 h-12 rounded-2xl bg-blue-500/15 border border-blue-500/30 flex items-center justify-center mb-4">
-                  <i data-lucide="shield-check" class="w-6 h-6 text-blue-400"></i>
-                </div>
-                <h3 class="text-lg font-bold text-white mb-1.5">Admin Verified Pass</h3>
-                <p class="text-sm text-zinc-400 leading-relaxed">Registrations and payment status (Done / Not Done) are verified directly by the admin team.</p>
-              </div>
-              <div class="glass-card p-6 rounded-3xl transition-all hover:-translate-y-1">
-                <div class="w-12 h-12 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center mb-4">
-                  <i data-lucide="camera" class="w-6 h-6 text-emerald-400"></i>
-                </div>
-                <h3 class="text-lg font-bold text-white mb-1.5">Aftermovie &amp; Photos</h3>
-                <p class="text-sm text-zinc-400 leading-relaxed">Event highlights and photo snapshots updated in our gallery.</p>
-              </div>
-            </div>
           </section>
 
           <!-- PHOTO GALLERY SECTION -->
@@ -1564,7 +1566,8 @@ NOTIFY pgrst, 'reload schema';`;
       const totalCount = state.registrations.length;
       const doneCount = state.registrations.filter((r) => r.paymentStatus === 'Done').length;
       const notDoneCount = state.registrations.filter((r) => r.paymentStatus !== 'Done').length;
-      const registeredCount = state.registrations.filter((r) => r.registrationStatus === 'Registered').length;
+      const totalCollectedMoney = state.registrations.reduce((sum, r) => sum + (Number(r.paidAmount) || 0), 0);
+      const totalExpectedMoney = state.registrations.reduce((sum, r) => sum + (Number(r.totalAmount) || 0), 0);
 
       const tabs = [
         { id: 'overview', label: 'Registrations', icon: 'users' },
@@ -1578,9 +1581,25 @@ NOTIFY pgrst, 'reload schema';`;
       if (state.adminTab === 'overview') {
         tabContent = `
           <div class="space-y-8 animate-fade-in">
-            <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <!-- Top Admin-Only Total Collected Money Banner -->
+            <div class="p-6 rounded-3xl bg-gradient-to-r from-emerald-950/70 via-[#0B0B14] to-violet-950/60 border border-emerald-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div class="flex items-center gap-4">
+                <div class="w-14 h-14 rounded-2xl bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center shrink-0">
+                  <i data-lucide="indian-rupee" class="w-7 h-7 text-emerald-400"></i>
+                </div>
+                <div>
+                  <div class="text-xs font-bold uppercase tracking-widest text-emerald-300">Admin Only • Total Paisa Jama (Collected)</div>
+                  <div class="text-3xl sm:text-4xl font-black text-white mt-0.5">${formatINR(totalCollectedMoney)}</div>
+                  <div class="text-xs text-zinc-400 mt-1">Total Expected / Assigned: <span class="text-zinc-200 font-semibold">${formatINR(totalExpectedMoney)}</span> • Pending Balance: <span class="text-rose-300 font-semibold">${formatINR(Math.max(0, totalExpectedMoney - totalCollectedMoney))}</span></div>
+                </div>
+              </div>
+              <span class="self-start sm:self-center px-3 py-1 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                Admin Panel Only
+              </span>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
               ${renderKpiCard('Total Entries', totalCount, 'users', 'violet')}
-              ${renderKpiCard('Registered', registeredCount, 'user-check', 'blue')}
               ${renderKpiCard('Payment Done', doneCount, 'check-circle-2', 'emerald')}
               ${renderKpiCard('Payment Not Done', notDoneCount, 'x-circle', 'rose')}
             </div>
@@ -1928,20 +1947,30 @@ NOTIFY pgrst, 'reload schema';`;
               <thead class="bg-white/[0.04] text-xs uppercase tracking-wider text-zinc-400 border-b border-white/10">
                 <tr>
                   <th class="px-5 py-3.5">Participant Name</th>
-                  <th class="px-5 py-3.5">Phone</th>
-                  <th class="px-5 py-3.5">Registration Status</th>
+                  <th class="px-5 py-3.5">To Pay (Amount)</th>
+                  <th class="px-5 py-3.5">Jama Kiya (Paid)</th>
+                  <th class="px-5 py-3.5">Reg. Status</th>
                   <th class="px-5 py-3.5">Payment Status</th>
-                  <th class="px-5 py-3.5">Notes</th>
                   <th class="px-5 py-3.5 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-white/5">
                 ${rows
-                  .map(
-                    (r) => `
+                  .map((r) => {
+                    const tot = Number(r.totalAmount) || 0;
+                    const paid = Number(r.paidAmount) || 0;
+                    const due = Math.max(0, tot - paid);
+                    return `
                   <tr class="hover:bg-white/[0.03] transition-colors">
-                    <td class="px-5 py-4 font-semibold text-white">${escapeHtml(r.participantName)}</td>
-                    <td class="px-5 py-4 text-zinc-300 font-mono text-xs">${escapeHtml(r.phone || '—')}</td>
+                    <td class="px-5 py-4">
+                      <div class="font-semibold text-white">${escapeHtml(r.participantName)}</div>
+                      <div class="text-[11px] text-zinc-500 font-mono">${escapeHtml(r.phone || '')}${r.phone && r.notes ? ' • ' : ''}${escapeHtml(r.notes || '')}</div>
+                    </td>
+                    <td class="px-5 py-4 font-semibold text-zinc-200 font-mono">${formatINR(tot)}</td>
+                    <td class="px-5 py-4">
+                      <div class="font-bold text-emerald-400 font-mono">${formatINR(paid)}</div>
+                      <div class="text-[11px] ${due > 0 ? 'text-rose-300' : 'text-zinc-500'} font-mono">${due > 0 ? 'Due: ' + formatINR(due) : 'Cleared'}</div>
+                    </td>
                     <td class="px-5 py-4">
                       <span class="inline-flex px-2.5 py-1 rounded-full text-xs font-semibold ${getRegBadgeClasses(r.registrationStatus)}">${escapeHtml(r.registrationStatus)}</span>
                     </td>
@@ -1951,15 +1980,14 @@ NOTIFY pgrst, 'reload schema';`;
                         <i data-lucide="repeat" class="w-3 h-3 opacity-75"></i>
                       </button>
                     </td>
-                    <td class="px-5 py-4 text-zinc-400 text-xs">${escapeHtml(r.notes || '—')}</td>
                     <td class="px-5 py-4">
                       <div class="flex items-center justify-end gap-1.5">
-                        <button onclick="openEditRegistrationModal('${r.id}')" class="p-2 rounded-lg hover:bg-emerald-500/20 text-zinc-400 hover:text-emerald-400" title="Edit Registration / Payment"><i data-lucide="square-pen" class="w-4 h-4"></i></button>
+                        <button onclick="openEditRegistrationModal('${r.id}')" class="p-2 rounded-lg hover:bg-emerald-500/20 text-zinc-400 hover:text-emerald-400" title="Edit Amount &amp; Status"><i data-lucide="square-pen" class="w-4 h-4"></i></button>
                         <button onclick="openDeleteRegistrationModal('${r.id}')" class="p-2 rounded-lg hover:bg-rose-500/20 text-zinc-400 hover:text-rose-400" title="Delete"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
                       </div>
                     </td>
-                  </tr>`
-                  )
+                  </tr>`;
+                  })
                   .join('')}
               </tbody>
             </table>
@@ -1967,6 +1995,16 @@ NOTIFY pgrst, 'reload schema';`;
         `;
       }
       refreshIcons();
+    }
+
+    function syncPaymentStatusFromAmounts(mode) {
+      const prefix = mode === 'edit' ? 'edit-reg' : 'add-reg';
+      const totalVal = Math.max(0, parseFloat(document.getElementById(`${prefix}-total-amount`)?.value) || 0);
+      const paidVal = Math.max(0, parseFloat(document.getElementById(`${prefix}-paid-amount`)?.value) || 0);
+      const statusSelect = document.getElementById(`${prefix}-payment`);
+      if (statusSelect) {
+        statusSelect.value = computePaymentStatus(totalVal, paidVal);
+      }
     }
 
     function renderModal() {
@@ -1992,6 +2030,16 @@ NOTIFY pgrst, 'reload schema';`;
               <div>
                 <label class="block text-xs text-zinc-400 mb-1">Phone (Admin Reference)</label>
                 <input id="add-reg-phone" type="text" placeholder="Optional phone number" class="w-full px-4 py-3 rounded-xl bg-black/40 border border-white/10 text-white placeholder-zinc-500 focus:outline-none focus:border-violet-500" />
+              </div>
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs text-zinc-400 mb-1">Kitna Dalna Hai (Total ₹)</label>
+                  <input id="add-reg-total-amount" type="number" min="0" step="any" value="0" oninput="syncPaymentStatusFromAmounts('add')" class="w-full px-4 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-sm focus:outline-none focus:border-violet-500" />
+                </div>
+                <div>
+                  <label class="block text-xs text-zinc-400 mb-1">Kitna Jama Kiya (Paid ₹)</label>
+                  <input id="add-reg-paid-amount" type="number" min="0" step="any" value="0" oninput="syncPaymentStatusFromAmounts('add')" class="w-full px-4 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-sm focus:outline-none focus:border-emerald-500" />
+                </div>
               </div>
               <div class="grid grid-cols-2 gap-3">
                 <div>
@@ -2033,6 +2081,16 @@ NOTIFY pgrst, 'reload schema';`;
               <div>
                 <label class="block text-xs text-zinc-400 mb-1">Phone</label>
                 <input id="edit-reg-phone" type="text" value="${escapeHtml(r.phone || '')}" class="w-full px-4 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-sm focus:outline-none focus:border-violet-500" />
+              </div>
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs text-zinc-400 mb-1">Kitna Dalna Hai (Total ₹)</label>
+                  <input id="edit-reg-total-amount" type="number" min="0" step="any" value="${Number(r.totalAmount) || 0}" oninput="syncPaymentStatusFromAmounts('edit')" class="w-full px-4 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-sm focus:outline-none focus:border-violet-500" />
+                </div>
+                <div>
+                  <label class="block text-xs text-zinc-400 mb-1">Kitna Jama Kiya (Paid ₹)</label>
+                  <input id="edit-reg-paid-amount" type="number" min="0" step="any" value="${Number(r.paidAmount) || 0}" oninput="syncPaymentStatusFromAmounts('edit')" class="w-full px-4 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-sm focus:outline-none focus:border-emerald-500" />
+                </div>
               </div>
               <div class="grid grid-cols-2 gap-3">
                 <div>
