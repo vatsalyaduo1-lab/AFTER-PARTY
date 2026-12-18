@@ -3,2022 +3,432 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AFTER PARTY | 2026</title>
-  <!-- Tailwind CSS CDN -->
-  <script src="https://cdn.tailwindcss.com"></script>
-  <!-- Google Font: Inter -->
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
-  <!-- Lucide Icons CDN -->
-  <script src="https://unpkg.com/lucide@latest"></script>
-  <!-- Supabase Auth & Database SDK -->
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script>
-    tailwind.config = {
-      theme: {
-        extend: {
-          fontFamily: {
-            sans: ['Inter', 'ui-sans-serif', 'system-ui', 'sans-serif'],
-          },
-        },
-      },
-    };
-  </script>
+  <title>Feedback & Student Management (Supabase)</title>
   <style>
-    body {
-      background-color: #05050A;
-      color: #ffffff;
-      font-family: 'Inter', sans-serif;
+    * { box-sizing: border-box; font-family: Arial, sans-serif; }
+    body { margin: 0; padding: 24px; background: #f4f6f9; color: #1f2937; }
+    .container { max-width: 960px; margin: 0 auto; display: grid; gap: 20px; }
+    .card { background: #ffffff; padding: 20px; border-radius: 10px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); }
+    h1, h2, h3 { margin-top: 0; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+    input, textarea, select, button {
+      width: 100%; padding: 10px; margin-top: 6px; margin-bottom: 12px;
+      border: 1px solid #cbd5e1; border-radius: 6px; font-size: 14px;
     }
-    .ambient-grid {
-      background-image:
-        linear-gradient(rgba(255,255,255,0.12) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(255,255,255,0.12) 1px, transparent 1px);
-      background-size: 48px 48px;
+    button {
+      background: #2563eb; color: white; border: none; cursor: pointer; font-weight: bold;
     }
-    .glass-card {
-      background: rgba(255, 255, 255, 0.035);
-      backdrop-filter: blur(18px);
-      -webkit-backdrop-filter: blur(18px);
-      border: 1px solid rgba(255, 255, 255, 0.09);
-    }
-    .glass-card:hover {
-      border-color: rgba(139, 92, 246, 0.35);
-    }
-    ::-webkit-scrollbar {
-      width: 8px;
-      height: 8px;
-    }
-    ::-webkit-scrollbar-track {
-      background: #05050A;
-    }
-    ::-webkit-scrollbar-thumb {
-      background: rgba(139, 92, 246, 0.35);
-      border-radius: 9999px;
-    }
-    ::-webkit-scrollbar-thumb:hover {
-      background: rgba(139, 92, 246, 0.65);
-    }
-    @keyframes fadeIn {
-      from { opacity: 0; transform: translateY(8px); }
-      to { opacity: 1; transform: translateY(0); }
-    }
-    .animate-fade-in {
-      animation: fadeIn 0.3s ease-out forwards;
-    }
+    button:hover { background: #1d4ed8; }
+    button.secondary { background: #475569; }
+    button.approve { background: #16a34a; width: auto; padding: 6px 12px; margin: 0 4px 0 0; }
+    button.reject { background: #dc2626; width: auto; padding: 6px 12px; margin: 0; }
+    .item { border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px; margin-bottom: 10px; background: #f8fafc; }
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: bold; }
+    .pending { background: #fef3c7; color: #92400e; }
+    .approved { background: #dcfce7; color: #166534; }
+    .rejected { background: #fee2e2; color: #991b1b; }
+    .status-msg { padding: 10px; border-radius: 6px; margin-bottom: 12px; display: none; }
+    .status-msg.ok { display: block; background: #dcfce7; color: #166534; }
+    .status-msg.err { display: block; background: #fee2e2; color: #991b1b; }
+    table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+    th, td { border: 1px solid #e2e8f0; padding: 8px; text-align: left; font-size: 14px; }
+    th { background: #f1f5f9; }
+    .hidden { display: none; }
   </style>
 </head>
-<body class="min-h-screen bg-[#05050A] text-white font-sans selection:bg-violet-500/40 selection:text-white overflow-x-hidden relative">
-
-  <!-- Ambient Radial Nightclub Glows & Grid Overlay -->
-  <div class="fixed inset-0 pointer-events-none overflow-hidden z-0">
-    <div class="absolute -top-40 -left-40 w-[560px] h-[560px] rounded-full bg-purple-600/20 blur-[140px] animate-pulse"></div>
-    <div class="absolute top-[25%] -right-40 w-[500px] h-[500px] rounded-full bg-blue-600/15 blur-[140px]"></div>
-    <div class="absolute bottom-[-160px] left-[25%] w-[620px] h-[620px] rounded-full bg-fuchsia-700/15 blur-[150px]"></div>
-    <div class="absolute inset-0 opacity-[0.03] ambient-grid"></div>
-  </div>
-
-  <!-- Toast Notifications Container -->
-  <div id="toast-container" class="fixed bottom-5 right-5 z-[100] flex flex-col gap-2.5 max-w-sm w-[calc(100%-2.5rem)] pointer-events-none"></div>
-
-  <!-- Sticky Glassmorphic Navbar -->
-  <header class="sticky top-0 z-40 w-full backdrop-blur-xl bg-[#05050A]/80 border-b border-white/10">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between">
-      <button onclick="setView('home')" class="flex items-center gap-3 group focus:outline-none">
-        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-violet-500 via-purple-600 to-blue-500 flex items-center justify-center shadow-[0_0_22px_rgba(139,92,246,0.5)] group-hover:scale-105 transition-transform">
-          <i data-lucide="sparkles" class="w-5 h-5 text-white"></i>
-        </div>
-        <div class="text-left">
-          <div id="nav-brand-name" class="text-lg font-extrabold tracking-widest bg-gradient-to-r from-white via-purple-200 to-blue-300 bg-clip-text text-transparent">
-            AFTER PARTY
-          </div>
-          <div id="nav-brand-tagline" class="text-[10px] tracking-[0.22em] text-violet-400 uppercase font-semibold -mt-0.5">
-            2026
-          </div>
-        </div>
-      </button>
-
-      <!-- Desktop Nav -->
-      <nav class="hidden md:flex items-center gap-7 text-sm font-medium text-zinc-300">
-        <button onclick="scrollToSection('home')" class="hover:text-white transition-colors">Home</button>
-        <button onclick="scrollToSection('highlights')" class="hover:text-white transition-colors">Highlights</button>
-        <button onclick="openRegisterModal()" class="text-violet-400 hover:text-violet-300 font-semibold transition-colors">Register</button>
-        <button onclick="scrollToSection('gallery')" class="hover:text-white transition-colors">Gallery</button>
-        <button onclick="scrollToSection('feedback')" class="hover:text-white transition-colors">Feedback</button>
-      </nav>
-
-      <!-- Desktop Auth Actions -->
-      <div id="desktop-auth-actions" class="hidden md:flex items-center gap-3"></div>
-
-      <!-- Mobile Menu Toggle -->
-      <button onclick="toggleMobileMenu()" class="md:hidden p-2.5 rounded-xl bg-white/5 border border-white/10 text-zinc-200" aria-label="Toggle Menu">
-        <i id="mobile-menu-icon" data-lucide="menu" class="w-5 h-5"></i>
-      </button>
+<body>
+  <div class="container">
+    <div class="card">
+      <h1>Feedback & Student Portal</h1>
+      <div id="globalAlert" class="status-msg"></div>
+      <div id="authStatus">Checking connection...</div>
     </div>
 
-    <!-- Mobile Menu Dropdown -->
-    <div id="mobile-menu" class="hidden md:hidden px-4 pt-2 pb-5 bg-[#080812]/95 border-b border-white/10 backdrop-blur-xl flex flex-col gap-2"></div>
-  </header>
-
-  <!-- Main Dynamic View Root -->
-  <div id="app-root" class="relative z-10"></div>
-
-  <!-- Modal Root -->
-  <div id="modal-root"></div>
-
-  <script>
-    // ==========================================
-    // EVENT METADATA & STORAGE KEYS
-    // ==========================================
-    const DEFAULT_SITE_CONFIG = {
-      brandName: 'AFTER PARTY',
-      tagline: '2026',
-      liveBadgeText: 'Live Registration Open • Official Portal',
-      heroLine1: "THE NIGHT DOESN'T",
-      heroLine2: 'END HERE.',
-      heroDescription: "Register now to reserve your spot at Bhopal's premier after-party. Receive your unique Booking ID instantly while payments and passes are securely verified by the event team.",
-      date: 'Saturday, Dec 26, 2026',
-      targetDateISO: '2026-12-26T22:30:00',
-      time: '10:30 PM – 04:00 AM',
-      venue: 'Skyline Vault Rooftop, Bhopal',
-      registerBtnText: 'Register Now',
-      galleryBtnText: 'View Gallery',
-      gallerySubLabel: 'After-Party Memories',
-      galleryTitle: 'Photo Gallery',
-      feedbackSubLabel: 'Student Voices',
-      feedbackTitle: 'Approved Feedback',
-      footerText: 'Skyline Vault Rooftop, Bhopal',
-    };
-
-    const STORAGE_KEYS = {
-      students: 'aura_empty_students',
-      feedback: 'aura_empty_feedback',
-      gallery: 'aura_empty_gallery',
-      siteConfig: 'aura_site_config',
-    };
-
-    const ENV_SNIPPET = `# Browser configuration: anon/publishable key only; protect data with RLS
-VITE_SUPABASE_URL=https://drwbdaenxebstlueykpd.supabase.co
-VITE_SUPABASE_ANON_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRyd2JkYWVueGVic3RsdWV5a3BkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc1NzY1NzgsImV4cCI6MjExMzE1MjU3OH0.w3MOjT3oKJxZ0GEbYBQT3ntc4lNPOZpiFnMFfEGSMGM
-
-# NEVER expose SUPABASE_SERVICE_ROLE_KEY in frontend code!`;
-
-    const SUPABASE_URL = 'https://drwbdaenxebstlueykpd.supabase.co';
-    const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRyd2JkYWVueGVic3RsdWV5a3BkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc1NzY1NzgsImV4cCI6MjExMzE1MjU3OH0.w3MOjT3oKJxZ0GEbYBQT3ntc4lNPOZpiFnMFfEGSMGM';
-    const supabaseClient = (window.supabase && typeof window.supabase.createClient === 'function')
-      ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
-      : null;
-
-    function refreshIcons() {
-      if (window.lucide && typeof window.lucide.createIcons === 'function') {
-        window.lucide.createIcons();
-      }
-    }
-
-    const SUPABASE_SQL_SCHEMA = `-- AFTER PARTY - Production Supabase PostgreSQL Schema, RLS & Realtime
-CREATE TABLE IF NOT EXISTS public.admin_profiles (
-  id UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
-  email TEXT UNIQUE NOT NULL,
-  role TEXT NOT NULL DEFAULT 'admin' CHECK (role IN ('admin', 'superadmin')),
-  created_at TIMESTAMPTZ DEFAULT now()
-);
-
-CREATE TABLE IF NOT EXISTS public.site_config (
-  id INTEGER PRIMARY KEY DEFAULT 1 CHECK (id = 1),
-  config JSONB NOT NULL,
-  updated_at TIMESTAMPTZ DEFAULT now()
-);
-
-CREATE TABLE IF NOT EXISTS public.gallery (
-  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  url TEXT NOT NULL,
-  caption TEXT NOT NULL,
-  event_name TEXT NOT NULL,
-  created_at TIMESTAMPTZ DEFAULT now()
-);
-
-CREATE TABLE IF NOT EXISTS public.feedback (
-  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  student_name TEXT NOT NULL,
-  rating INTEGER NOT NULL CHECK (rating >= 1 AND rating <= 5),
-  comment TEXT NOT NULL,
-  status TEXT NOT NULL DEFAULT 'Pending' CHECK (status IN ('Pending', 'Approved', 'Rejected')),
-  created_at TIMESTAMPTZ DEFAULT now()
-);
-
-ALTER TABLE public.admin_profiles ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.site_config ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.gallery ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.feedback ENABLE ROW LEVEL SECURITY;
-
-DROP POLICY IF EXISTS "Admins can read their own profile" ON public.admin_profiles;
-CREATE POLICY "Admins can read their own profile"
-  ON public.admin_profiles FOR SELECT TO authenticated
-  USING (id = auth.uid());
-
-DROP POLICY IF EXISTS "Public read site_config" ON public.site_config;
-CREATE POLICY "Public read site_config" ON public.site_config FOR SELECT USING (true);
-
-DROP POLICY IF EXISTS "Public read gallery" ON public.gallery;
-CREATE POLICY "Public read gallery" ON public.gallery FOR SELECT USING (true);
-
-DROP POLICY IF EXISTS "Public read approved feedback" ON public.feedback;
-CREATE POLICY "Public read approved feedback" ON public.feedback FOR SELECT USING (status = 'Approved');
-
-DROP POLICY IF EXISTS "Public submit feedback" ON public.feedback;
-CREATE POLICY "Public submit feedback" ON public.feedback FOR INSERT WITH CHECK (status = 'Pending');
-
-DROP POLICY IF EXISTS "Admin manage site_config" ON public.site_config;
-CREATE POLICY "Admin manage site_config" ON public.site_config FOR ALL TO authenticated
-  USING (EXISTS (SELECT 1 FROM public.admin_profiles WHERE id = auth.uid()))
-  WITH CHECK (EXISTS (SELECT 1 FROM public.admin_profiles WHERE id = auth.uid()));
-
-DROP POLICY IF EXISTS "Admin manage gallery" ON public.gallery;
-CREATE POLICY "Admin manage gallery" ON public.gallery FOR ALL TO authenticated
-  USING (EXISTS (SELECT 1 FROM public.admin_profiles WHERE id = auth.uid()))
-  WITH CHECK (EXISTS (SELECT 1 FROM public.admin_profiles WHERE id = auth.uid()));
-
-DROP POLICY IF EXISTS "Admin manage feedback" ON public.feedback;
-CREATE POLICY "Admin manage feedback" ON public.feedback FOR ALL TO authenticated
-  USING (EXISTS (SELECT 1 FROM public.admin_profiles WHERE id = auth.uid()))
-  WITH CHECK (EXISTS (SELECT 1 FROM public.admin_profiles WHERE id = auth.uid()));
-
-GRANT SELECT ON public.site_config, public.gallery, public.feedback TO anon, authenticated;
-GRANT INSERT ON public.feedback TO anon, authenticated;
-GRANT ALL ON public.site_config, public.gallery, public.feedback TO authenticated;`;
-
-    // ==========================================
-    // APPLICATION STATE
-    // ==========================================
-    const loadStorage = (key, fallback = []) => {
-      try {
-        const raw = localStorage.getItem(key);
-        return raw ? JSON.parse(raw) : fallback;
-      } catch {
-        return fallback;
-      }
-    };
-
-    const saveStorage = (key, data) => {
-      try {
-        localStorage.setItem(key, JSON.stringify(data));
-      } catch (e) {
-        console.error('Storage error:', e);
-      }
-    };
-
-    const loadSiteConfig = () => {
-      try {
-        const raw = localStorage.getItem(STORAGE_KEYS.siteConfig);
-        return raw ? { ...DEFAULT_SITE_CONFIG, ...JSON.parse(raw) } : { ...DEFAULT_SITE_CONFIG };
-      } catch {
-        return { ...DEFAULT_SITE_CONFIG };
-      }
-    };
-
-    const state = {
-      activeView: 'home',
-      adminTab: 'overview',
-      isAdminAuth: false,
-      adminEmail: '',
-      mobileMenuOpen: false,
-
-      siteConfig: loadSiteConfig(),
-      students: loadStorage(STORAGE_KEYS.students, []),
-      gallery: loadStorage(STORAGE_KEYS.gallery, []),
-      feedbacks: loadStorage(STORAGE_KEYS.feedback, []),
-
-      galleryFilter: 'All',
-      searchQuery: '',
-      statusFilter: 'All',
-      feedbackRating: 5,
-
-      modal: null,
-      registrationSuccess: null,
-      selectedStudent: null,
-      selectedPhoto: null,
-    };
-
-    let countdownInterval = null;
-    let realtimeChannel = null;
-
-    // ==========================================
-    // SUPABASE GLOBAL SYNC
-    // ==========================================
-    async function loadGlobalDataFromSupabase() {
-      if (!supabaseClient) return;
-      try {
-        // 1. Site Config (Global across all devices)
-        const { data: cfgRow, error: cfgErr } = await supabaseClient
-          .from('site_config')
-          .select('config')
-          .eq('id', 1)
-          .maybeSingle();
-        if (!cfgErr && cfgRow && cfgRow.config) {
-          state.siteConfig = { ...DEFAULT_SITE_CONFIG, ...cfgRow.config };
-          saveStorage(STORAGE_KEYS.siteConfig, state.siteConfig);
-        }
-
-        // 2. Gallery
-        const { data: galRows, error: galErr } = await supabaseClient
-          .from('gallery')
-          .select('*')
-          .order('created_at', { ascending: false });
-        if (!galErr && Array.isArray(galRows)) {
-          state.gallery = galRows.map((g) => ({
-            id: g.id,
-            url: g.url,
-            caption: g.caption,
-            eventName: g.event_name,
-            createdAt: g.created_at,
-          }));
-          saveStorage(STORAGE_KEYS.gallery, state.gallery);
-        }
-
-        // 3. Feedback (Admins see all; public sees Approved via RLS)
-        const { data: fbRows, error: fbErr } = await supabaseClient
-          .from('feedback')
-          .select('*')
-          .order('created_at', { ascending: false });
-        if (!fbErr && Array.isArray(fbRows)) {
-          state.feedbacks = fbRows.map((f) => ({
-            id: f.id,
-            studentName: f.student_name,
-            rating: f.rating,
-            comment: f.comment,
-            status: f.status,
-            createdAt: f.created_at,
-          }));
-          saveStorage(STORAGE_KEYS.feedback, state.feedbacks);
-        }
-
-        render();
-      } catch (err) {
-        console.error('Supabase sync error:', err);
-      }
-    }
-
-    function subscribeRealtime() {
-      if (!supabaseClient || realtimeChannel) return;
-      try {
-        realtimeChannel = supabaseClient
-          .channel('after-party-global')
-          .on('postgres_changes', { event: '*', schema: 'public', table: 'site_config' }, () => {
-            loadGlobalDataFromSupabase();
-          })
-          .on('postgres_changes', { event: '*', schema: 'public', table: 'gallery' }, () => {
-            loadGlobalDataFromSupabase();
-          })
-          .on('postgres_changes', { event: '*', schema: 'public', table: 'feedback' }, () => {
-            loadGlobalDataFromSupabase();
-          })
-          .subscribe();
-      } catch (err) {
-        console.error('Realtime subscription failed:', err);
-      }
-    }
-
-    // ==========================================
-    // UTILITY HELPERS
-    // ==========================================
-    const escapeHtml = (str = '') =>
-      String(str)
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#039;');
-
-    const generateId = () =>
-      (window.crypto && crypto.randomUUID)
-        ? crypto.randomUUID()
-        : 'id-' + Date.now() + '-' + Math.random().toString(36).slice(2, 9);
-
-    const generateBookingId = () => {
-      const random = Math.floor(1000 + Math.random() * 9000);
-      return `AP-2026-${random}`;
-    };
-
-    const formatCurrency = (amount) =>
-      new Intl.NumberFormat('en-IN', {
-        style: 'currency',
-        currency: 'INR',
-        maximumFractionDigits: 0,
-      }).format(Number(amount) || 0);
-
-    const getStatusBadgeClasses = (status) => {
-      switch (status) {
-        case 'Fully Paid':
-          return 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30';
-        case 'Token Paid':
-          return 'bg-amber-500/15 text-amber-300 border border-amber-500/30';
-        case 'Partially Paid':
-          return 'bg-blue-500/15 text-blue-400 border border-blue-500/30';
-        default:
-          return 'bg-rose-500/15 text-rose-400 border border-rose-500/30';
-      }
-    };
-
-    const copyTextToClipboard = (text, onSuccess) => {
-      const textarea = document.createElement('textarea');
-      textarea.value = text;
-      textarea.style.position = 'fixed';
-      textarea.style.opacity = '0';
-      document.body.appendChild(textarea);
-      textarea.select();
-      try {
-        document.execCommand('copy');
-        if (onSuccess) onSuccess();
-      } catch {
-        showToast('Unable to copy automatically.', 'error');
-      }
-      document.body.removeChild(textarea);
-    };
-
-    const showToast = (message, type = 'success') => {
-      const container = document.getElementById('toast-container');
-      const toast = document.createElement('div');
-      const colorClasses =
-        type === 'error'
-          ? 'bg-rose-950/90 border-rose-500/40 text-rose-100'
-          : type === 'info'
-          ? 'bg-blue-950/90 border-blue-500/40 text-blue-100'
-          : 'bg-emerald-950/90 border-emerald-500/40 text-emerald-100';
-      const iconName = type === 'error' ? 'alert-circle' : 'check-circle-2';
-      const iconColor = type === 'error' ? 'text-rose-400' : type === 'info' ? 'text-blue-400' : 'text-emerald-400';
-
-      toast.className = `pointer-events-auto flex items-center gap-3 px-4 py-3 rounded-2xl backdrop-blur-xl border shadow-2xl animate-fade-in ${colorClasses}`;
-      toast.innerHTML = `
-        <i data-lucide="${iconName}" class="w-5 h-5 ${iconColor} shrink-0"></i>
-        <span class="text-sm font-medium">${escapeHtml(message)}</span>
-      `;
-      container.appendChild(toast);
-      refreshIcons();
-
-      setTimeout(() => {
-        toast.style.opacity = '0';
-        toast.style.transform = 'translateY(6px)';
-        toast.style.transition = 'all 0.25s ease';
-        setTimeout(() => toast.remove(), 260);
-      }, 3600);
-    };
-
-    function updateCountdown() {
-      const elDays = document.getElementById('cd-days');
-      const elHours = document.getElementById('cd-hours');
-      const elMins = document.getElementById('cd-mins');
-      const elSecs = document.getElementById('cd-secs');
-      if (!elDays || !elHours || !elMins || !elSecs) return;
-
-      const target = new Date(state.siteConfig.targetDateISO || '2026-12-26T22:30:00').getTime();
-      const now = Date.now();
-      const diff = Math.max(0, target - now);
-
-      const d = Math.floor(diff / (1000 * 60 * 60 * 24));
-      const h = Math.floor((diff / (1000 * 60 * 60)) % 24);
-      const m = Math.floor((diff / (1000 * 60)) % 60);
-      const s = Math.floor((diff / 1000) % 60);
-
-      elDays.textContent = String(d).padStart(2, '0');
-      elHours.textContent = String(h).padStart(2, '0');
-      elMins.textContent = String(m).padStart(2, '0');
-      elSecs.textContent = String(s).padStart(2, '0');
-    }
-
-    function startCountdown() {
-      if (countdownInterval) clearInterval(countdownInterval);
-      updateCountdown();
-      countdownInterval = setInterval(updateCountdown, 1000);
-    }
-
-    // ==========================================
-    // NAVIGATION & GLOBAL ACTIONS
-    // ==========================================
-    function setView(view) {
-      state.activeView = view;
-      state.mobileMenuOpen = false;
-      render();
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    }
-
-    function setAdminTab(tab) {
-      state.adminTab = tab;
-      render();
-    }
-
-    function toggleMobileMenu() {
-      state.mobileMenuOpen = !state.mobileMenuOpen;
-      renderHeader();
-    }
-
-    function scrollToSection(id) {
-      state.mobileMenuOpen = false;
-      if (state.activeView !== 'home') {
-        state.activeView = 'home';
-        render();
-        setTimeout(() => {
-          document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' });
-        }, 80);
-      } else {
-        renderHeader();
-        document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' });
-      }
-    }
-
-    async function handleLogout() {
-      if (supabaseClient) await supabaseClient.auth.signOut();
-      state.isAdminAuth = false;
-      state.adminEmail = '';
-      state.activeView = 'home';
-      await loadGlobalDataFromSupabase();
-      render();
-      showToast('Logged out securely.', 'info');
-    }
-
-    function setGalleryFilter(filter) {
-      state.galleryFilter = filter;
-      render();
-    }
-
-    function setFeedbackRating(num) {
-      state.feedbackRating = num;
-      const starContainer = document.getElementById('feedback-stars');
-      if (starContainer) {
-        starContainer.innerHTML = [1, 2, 3, 4, 5]
-          .map(
-            (n) => `
-            <button type="button" onclick="setFeedbackRating(${n})" class="p-1.5 rounded-lg hover:bg-white/5 transition-colors">
-              <i data-lucide="star" class="w-6 h-6 ${n <= state.feedbackRating ? 'fill-amber-400 text-amber-400' : 'text-zinc-600'}"></i>
-            </button>`
-          )
-          .join('');
-        refreshIcons();
-      }
-    }
-
-    // ==========================================
-    // MODALS
-    // ==========================================
-    function openRegisterModal() {
-      state.modal = 'register';
-      state.registrationSuccess = null;
-      state.mobileMenuOpen = false;
-      renderHeader();
-      renderModal();
-    }
-
-    function openPaymentModal(studentId) {
-      state.selectedStudent = state.students.find((s) => s.id === studentId) || null;
-      if (!state.selectedStudent) return;
-      state.modal = 'payment';
-      renderModal();
-    }
-
-    function openViewStudentModal(studentId) {
-      state.selectedStudent = state.students.find((s) => s.id === studentId) || null;
-      if (!state.selectedStudent) return;
-      state.modal = 'view-student';
-      renderModal();
-    }
-
-    function openDeleteStudentModal(studentId) {
-      state.selectedStudent = state.students.find((s) => s.id === studentId) || null;
-      if (!state.selectedStudent) return;
-      state.modal = 'delete-student';
-      renderModal();
-    }
-
-    function openDeletePhotoModal(photoId) {
-      state.selectedPhoto = state.gallery.find((g) => g.id === photoId) || null;
-      if (!state.selectedPhoto) return;
-      state.modal = 'delete-photo';
-      renderModal();
-    }
-
-    function openLightbox(photoId) {
-      state.selectedPhoto = state.gallery.find((g) => g.id === photoId) || null;
-      if (!state.selectedPhoto) return;
-      state.modal = 'lightbox';
-      renderModal();
-    }
-
-    function closeModal() {
-      state.modal = null;
-      state.registrationSuccess = null;
-      state.selectedStudent = null;
-      state.selectedPhoto = null;
-      renderModal();
-    }
-
-    // ==========================================
-    // AUTH & FORM HANDLERS
-    // ==========================================
-    async function handleAdminLogin(e) {
-      e.preventDefault();
-      const email = document.getElementById('login-email').value.trim();
-      const password = document.getElementById('login-password').value;
-      const errorBox = document.getElementById('login-error');
-      const btn = document.getElementById('login-submit-btn');
-
-      if (!email || !password) {
-        errorBox.textContent = 'Please enter both email and password.';
-        errorBox.classList.remove('hidden');
-        return;
-      }
-
-      errorBox.classList.add('hidden');
-      btn.disabled = true;
-      btn.textContent = 'Signing in...';
-      try {
-        if (!supabaseClient) throw new Error('Supabase library did not load. Check your internet connection and refresh the page.');
-        const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
-        if (error) throw error;
-
-        const { data: profile, error: profileError } = await supabaseClient
-          .from('admin_profiles')
-          .select('role,email')
-          .eq('id', data.user.id)
-          .maybeSingle();
-
-        if (profileError) throw profileError;
-        if (!profile || !['admin', 'superadmin'].includes(profile.role)) {
-          if (supabaseClient) await supabaseClient.auth.signOut();
-          throw new Error('This account is not authorised as an event admin.');
-        }
-
-        state.isAdminAuth = true;
-        state.adminEmail = data.user.email || email;
-        state.activeView = 'admin-dashboard';
-        await loadGlobalDataFromSupabase();
-        render();
-        showToast(`Welcome back to ${state.siteConfig.brandName} Admin!`, 'success');
-      } catch (error) {
-        errorBox.textContent = error.message || 'Unable to sign in. Please check your credentials.';
-        errorBox.classList.remove('hidden');
-        showToast(errorBox.textContent, 'error');
-        btn.disabled = false;
-        btn.textContent = 'Sign In';
-      }
-    }
-
-    async function handleUpdateAdminPassword(e) {
-      e.preventDefault();
-      const newEmail = document.getElementById('sec-admin-email').value.trim();
-      const currentPass = document.getElementById('sec-current-pass').value;
-      const newPass = document.getElementById('sec-new-pass').value;
-      const confirmPass = document.getElementById('sec-confirm-pass').value;
-      if (!supabaseClient) {
-        showToast('Supabase library did not load.', 'error');
-        return;
-      }
-      const user = (await supabaseClient.auth.getUser()).data.user;
-      if (!user?.email) {
-        showToast('Session expired. Please sign in again.', 'error');
-        handleLogout();
-        return;
-      }
-      if (!currentPass) {
-        showToast('Enter your current password to confirm this change.', 'error');
-        return;
-      }
-      if (newPass && newPass.length < 8) {
-        showToast('New password must be at least 8 characters.', 'error');
-        return;
-      }
-      if (newPass && newPass !== confirmPass) {
-        showToast('New passwords do not match.', 'error');
-        return;
-      }
-      try {
-        const { error: verifyError } = await supabaseClient.auth.signInWithPassword({ email: user.email, password: currentPass });
-        if (verifyError) throw new Error('Current password is incorrect.');
-
-        const updates = {};
-        if (newPass) updates.password = newPass;
-        if (newEmail && newEmail.toLowerCase() !== user.email.toLowerCase()) updates.email = newEmail;
-        if (Object.keys(updates).length === 0) {
-          showToast('No changes to save.', 'info');
-          return;
-        }
-        const { data, error } = await supabaseClient.auth.updateUser(updates);
-        if (error) throw error;
-
-        e.target.reset();
-        const emailField = document.getElementById('sec-admin-email');
-        if (emailField) emailField.value = data.user?.email || user.email;
-        state.adminEmail = data.user?.email || user.email;
-        renderHeader();
-        showToast(updates.email ? 'Update submitted. Check your inbox to confirm the new email.' : 'Admin password updated successfully.', 'success');
-      } catch (error) {
-        showToast(error.message || 'Could not update admin credentials.', 'error');
-      }
-    }
-
-    async function handleSaveSiteSettings(e) {
-      e.preventDefault();
-      const updated = {
-        brandName: document.getElementById('cfg-brandName').value.trim() || DEFAULT_SITE_CONFIG.brandName,
-        tagline: document.getElementById('cfg-tagline').value.trim(),
-        liveBadgeText: document.getElementById('cfg-liveBadgeText').value.trim() || DEFAULT_SITE_CONFIG.liveBadgeText,
-        heroLine1: document.getElementById('cfg-heroLine1').value.trim() || DEFAULT_SITE_CONFIG.heroLine1,
-        heroLine2: document.getElementById('cfg-heroLine2').value.trim() || DEFAULT_SITE_CONFIG.heroLine2,
-        heroDescription: document.getElementById('cfg-heroDescription').value.trim() || DEFAULT_SITE_CONFIG.heroDescription,
-        date: document.getElementById('cfg-date').value.trim() || DEFAULT_SITE_CONFIG.date,
-        targetDateISO: document.getElementById('cfg-targetDateISO').value || DEFAULT_SITE_CONFIG.targetDateISO,
-        time: document.getElementById('cfg-time').value.trim() || DEFAULT_SITE_CONFIG.time,
-        venue: document.getElementById('cfg-venue').value.trim() || DEFAULT_SITE_CONFIG.venue,
-        registerBtnText: document.getElementById('cfg-registerBtnText').value.trim() || DEFAULT_SITE_CONFIG.registerBtnText,
-        galleryBtnText: document.getElementById('cfg-galleryBtnText').value.trim() || DEFAULT_SITE_CONFIG.galleryBtnText,
-        gallerySubLabel: document.getElementById('cfg-gallerySubLabel').value.trim() || DEFAULT_SITE_CONFIG.gallerySubLabel,
-        galleryTitle: document.getElementById('cfg-galleryTitle').value.trim() || DEFAULT_SITE_CONFIG.galleryTitle,
-        feedbackSubLabel: document.getElementById('cfg-feedbackSubLabel').value.trim() || DEFAULT_SITE_CONFIG.feedbackSubLabel,
-        feedbackTitle: document.getElementById('cfg-feedbackTitle').value.trim() || DEFAULT_SITE_CONFIG.feedbackTitle,
-        footerText: document.getElementById('cfg-footerText').value.trim() || DEFAULT_SITE_CONFIG.footerText,
-      };
-      state.siteConfig = updated;
-      saveStorage(STORAGE_KEYS.siteConfig, updated);
-
-      if (supabaseClient) {
-        const { error } = await supabaseClient
-          .from('site_config')
-          .upsert({ id: 1, config: updated, updated_at: new Date().toISOString() });
-        if (error) {
-          showToast('Cloud save failed: ' + error.message, 'error');
-          return;
-        }
-      }
-
-      render();
-      showToast('Site settings saved live for everyone!', 'success');
-    }
-
-    async function handleResetSiteSettings() {
-      state.siteConfig = { ...DEFAULT_SITE_CONFIG };
-      saveStorage(STORAGE_KEYS.siteConfig, state.siteConfig);
-      if (supabaseClient) {
-        const { error } = await supabaseClient
-          .from('site_config')
-          .upsert({ id: 1, config: state.siteConfig, updated_at: new Date().toISOString() });
-        if (error) {
-          showToast('Cloud reset failed: ' + error.message, 'error');
-          return;
-        }
-      }
-      render();
-      showToast('Site settings reset to defaults for everyone.', 'info');
-    }
-
-    function handleRegisterSubmit(e) {
-      e.preventDefault();
-      const fullName = document.getElementById('reg-name').value.trim();
-      const rawPhone = document.getElementById('reg-phone').value;
-      const college = document.getElementById('reg-college').value.trim();
-      const email = document.getElementById('reg-email').value.trim();
-      const errorBox = document.getElementById('reg-error');
-
-      const cleanedPhone = rawPhone.replace(/\D/g, '');
-      if (cleanedPhone.length < 10) {
-        errorBox.textContent = 'Please enter a valid 10-digit phone number.';
-        errorBox.classList.remove('hidden');
-        return;
-      }
-      if (state.students.some((s) => s.phone === cleanedPhone)) {
-        errorBox.textContent = 'This phone number is already registered.';
-        errorBox.classList.remove('hidden');
-        return;
-      }
-
-      const now = new Date().toISOString();
-      const newStudent = {
-        id: generateId(),
-        bookingId: generateBookingId(),
-        fullName,
-        phone: cleanedPhone,
-        college,
-        email,
-        registrationDate: now.slice(0, 10),
-        createdAt: now,
-        totalFee: 0,
-        tokenAmount: 0,
-        amountReceived: 0,
-        remainingBalance: 0,
-        paymentStatus: 'Pending',
-        paymentMethod: '',
-        transactionId: '',
-        paymentDate: '',
-      };
-
-      state.students = [newStudent, ...state.students];
-      saveStorage(STORAGE_KEYS.students, state.students);
-      state.registrationSuccess = newStudent;
-      renderModal();
-      renderApp();
-      showToast(`Registered! Booking ID: ${newStudent.bookingId}`, 'success');
-    }
-
-    async function handleFeedbackSubmit(e) {
-      e.preventDefault();
-      const studentName = document.getElementById('fb-name').value.trim();
-      const comment = document.getElementById('fb-comment').value.trim();
-      if (!studentName || !comment) return;
-
-      if (supabaseClient) {
-        const { error } = await supabaseClient
-          .from('feedback')
-          .insert({
-            student_name: studentName,
-            rating: state.feedbackRating,
-            comment,
-            status: 'Pending',
-          });
-        if (error) {
-          showToast('Could not submit feedback: ' + error.message, 'error');
-          return;
-        }
-        await loadGlobalDataFromSupabase();
-      } else {
-        const newFb = {
-          id: generateId(),
-          studentName,
-          rating: state.feedbackRating,
-          comment,
-          status: 'Pending',
-          createdAt: new Date().toISOString(),
-        };
-        state.feedbacks = [newFb, ...state.feedbacks];
-        saveStorage(STORAGE_KEYS.feedback, state.feedbacks);
-      }
-
-      state.feedbackRating = 5;
-      e.target.reset();
-      setFeedbackRating(5);
-      showToast('Feedback submitted! It will appear once approved by admin.', 'success');
-    }
-
-    function updatePaymentRemainingPreview() {
-      const fee = Number(document.getElementById('pay-total-fee').value) || 0;
-      const received = Number(document.getElementById('pay-received').value) || 0;
-      const remaining = Math.max(fee - received, 0);
-      const previewEl = document.getElementById('pay-remaining-preview');
-      if (previewEl) previewEl.textContent = formatCurrency(remaining);
-    }
-
-    function handlePaymentSave(e) {
-      e.preventDefault();
-      if (!state.selectedStudent) return;
-      const totalFee = Number(document.getElementById('pay-total-fee').value) || 0;
-      const tokenAmount = Number(document.getElementById('pay-token').value) || 0;
-      const amountReceived = Number(document.getElementById('pay-received').value) || 0;
-      const paymentStatus = document.getElementById('pay-status').value;
-      const paymentMethod = document.getElementById('pay-method').value;
-      const transactionId = document.getElementById('pay-txid').value.trim();
-      const paymentDate = document.getElementById('pay-date').value;
-      const remainingBalance = Math.max(totalFee - amountReceived, 0);
-
-      state.students = state.students.map((s) =>
-        s.id === state.selectedStudent.id
-          ? { ...s, totalFee, tokenAmount, amountReceived, remainingBalance, paymentStatus, paymentMethod, transactionId, paymentDate }
-          : s
-      );
-      saveStorage(STORAGE_KEYS.students, state.students);
-      closeModal();
-      render();
-      showToast('Payment details updated.', 'success');
-    }
-
-    function confirmDeleteStudent() {
-      if (!state.selectedStudent) return;
-      state.students = state.students.filter((s) => s.id !== state.selectedStudent.id);
-      saveStorage(STORAGE_KEYS.students, state.students);
-      closeModal();
-      render();
-      showToast('Student record deleted.', 'info');
-    }
-
-    async function handleAddPhoto(e) {
-      e.preventDefault();
-      const url = document.getElementById('gallery-url').value.trim();
-      const caption = document.getElementById('gallery-caption').value.trim();
-      const eventName = document.getElementById('gallery-event').value.trim() || state.siteConfig.brandName;
-      if (!url || !caption) return;
-
-      if (supabaseClient) {
-        const { error } = await supabaseClient
-          .from('gallery')
-          .insert({ url, caption, event_name: eventName });
-        if (error) {
-          showToast('Could not save photo: ' + error.message, 'error');
-          return;
-        }
-        await loadGlobalDataFromSupabase();
-      } else {
-        const photo = { id: generateId(), url, caption, eventName, createdAt: new Date().toISOString() };
-        state.gallery = [photo, ...state.gallery];
-        saveStorage(STORAGE_KEYS.gallery, state.gallery);
-        render();
-      }
-      showToast('Photo added live to public gallery!', 'success');
-    }
-
-    async function confirmDeletePhoto() {
-      if (!state.selectedPhoto) return;
-      const photoId = state.selectedPhoto.id;
-      if (supabaseClient) {
-        const { error } = await supabaseClient.from('gallery').delete().eq('id', photoId);
-        if (error) {
-          showToast('Could not delete photo: ' + error.message, 'error');
-          return;
-        }
-        await loadGlobalDataFromSupabase();
-      } else {
-        state.gallery = state.gallery.filter((g) => g.id !== photoId);
-        saveStorage(STORAGE_KEYS.gallery, state.gallery);
-      }
-      closeModal();
-      render();
-      showToast('Photo removed from gallery.', 'info');
-    }
-
-    async function updateFeedbackStatus(id, status) {
-      if (supabaseClient) {
-        const { error } = await supabaseClient.from('feedback').update({ status }).eq('id', id);
-        if (error) {
-          showToast('Could not update feedback: ' + error.message, 'error');
-          return;
-        }
-        await loadGlobalDataFromSupabase();
-      } else {
-        state.feedbacks = state.feedbacks.map((f) => (f.id === id ? { ...f, status } : f));
-        saveStorage(STORAGE_KEYS.feedback, state.feedbacks);
-        render();
-      }
-      showToast(`Feedback ${status.toLowerCase()}.`, status === 'Approved' ? 'success' : 'info');
-    }
-
-    async function deleteFeedback(id) {
-      if (supabaseClient) {
-        const { error } = await supabaseClient.from('feedback').delete().eq('id', id);
-        if (error) {
-          showToast('Could not delete feedback: ' + error.message, 'error');
-          return;
-        }
-        await loadGlobalDataFromSupabase();
-      } else {
-        state.feedbacks = state.feedbacks.filter((f) => f.id !== id);
-        saveStorage(STORAGE_KEYS.feedback, state.feedbacks);
-        render();
-      }
-      showToast('Feedback deleted.', 'info');
-    }
-
-    function handleSearchChange(val) {
-      state.searchQuery = val;
-      renderStudentsTableBody();
-    }
-
-    function handleStatusFilterChange(val) {
-      state.statusFilter = val;
-      renderStudentsTableBody();
-    }
-
-    function getFilteredStudents() {
-      const q = state.searchQuery.toLowerCase().trim();
-      return [...state.students]
-        .sort((a, b) => new Date(b.createdAt || b.registrationDate) - new Date(a.createdAt || a.registrationDate))
-        .filter((s) => {
-          const matchesSearch =
-            !q ||
-            s.fullName.toLowerCase().includes(q) ||
-            s.phone.includes(q) ||
-            s.bookingId.toLowerCase().includes(q);
-          const matchesStatus = state.statusFilter === 'All' || s.paymentStatus === state.statusFilter;
-          return matchesSearch && matchesStatus;
-        });
-    }
-
-    function handleExportCSV() {
-      const rowsData = getFilteredStudents();
-      if (rowsData.length === 0) {
-        showToast('No student records to export yet.', 'error');
-        return;
-      }
-      const headers = ['Booking ID', 'Full Name', 'Phone', 'College', 'Email', 'Reg Date', 'Status', 'Total Fee', 'Token', 'Received', 'Remaining', 'Method', 'TxID', 'Pay Date'];
-      const rows = rowsData.map((s) => [
-        s.bookingId, `"${(s.fullName || '').replace(/"/g, '""')}"`, s.phone,
-        `"${(s.college || '').replace(/"/g, '""')}"`, s.email || '', s.registrationDate,
-        s.paymentStatus, s.totalFee, s.tokenAmount, s.amountReceived, s.remainingBalance,
-        s.paymentMethod || '', s.transactionId || '', s.paymentDate || ''
-      ]);
-      const csvContent = [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
-      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.setAttribute('download', `after-party-students-${new Date().toISOString().slice(0, 10)}.csv`);
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      URL.revokeObjectURL(url);
-      showToast(`Exported ${rowsData.length} record(s) to CSV.`, 'success');
-    }
-
-    // ==========================================
-    // RENDERERS
-    // ==========================================
-    function renderHeader() {
-      const cfg = state.siteConfig;
-      document.title = cfg.tagline ? `${cfg.brandName} | ${cfg.tagline}` : cfg.brandName;
-      document.getElementById('nav-brand-name').textContent = cfg.brandName;
-      const taglineEl = document.getElementById('nav-brand-tagline');
-      taglineEl.textContent = cfg.tagline || '';
-      taglineEl.style.display = cfg.tagline ? 'block' : 'none';
-
-      const desktopAuth = document.getElementById('desktop-auth-actions');
-      if (state.isAdminAuth) {
-        desktopAuth.innerHTML = `
-          <button onclick="setView('admin-dashboard')" class="px-4 py-2 rounded-xl bg-violet-500/20 border border-violet-500/40 text-violet-200 text-sm font-semibold hover:bg-violet-500/30 transition-all flex items-center gap-2">
-            <i data-lucide="shield-check" class="w-4 h-4"></i> Dashboard
-          </button>
-          <button onclick="handleLogout()" class="p-2.5 rounded-xl bg-white/5 border border-white/10 text-zinc-300 hover:text-rose-400 hover:border-rose-500/30 transition-all" title="Logout">
-            <i data-lucide="log-out" class="w-4 h-4"></i>
-          </button>
-        `;
-      } else {
-        desktopAuth.innerHTML = `
-          <button onclick="setView('admin-login')" class="px-4 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 text-sm font-medium text-zinc-200 transition-all flex items-center gap-2">
-            <i data-lucide="lock" class="w-4 h-4 text-violet-400"></i> Admin Login
-          </button>
-        `;
-      }
-
-      const mobileMenu = document.getElementById('mobile-menu');
-      const mobileIcon = document.getElementById('mobile-menu-icon');
-      mobileIcon.setAttribute('data-lucide', state.mobileMenuOpen ? 'x' : 'menu');
-      if (state.mobileMenuOpen) {
-        mobileMenu.classList.remove('hidden');
-        mobileMenu.innerHTML = `
-          <button onclick="scrollToSection('home')" class="py-2.5 px-3 text-left rounded-xl hover:bg-white/5 text-zinc-200">Home</button>
-          <button onclick="scrollToSection('highlights')" class="py-2.5 px-3 text-left rounded-xl hover:bg-white/5 text-zinc-200">Highlights</button>
-          <button onclick="openRegisterModal()" class="py-2.5 px-3 text-left rounded-xl bg-gradient-to-r from-violet-600 to-blue-600 text-white font-semibold">Register Now</button>
-          <button onclick="scrollToSection('gallery')" class="py-2.5 px-3 text-left rounded-xl hover:bg-white/5 text-zinc-200">Gallery</button>
-          <button onclick="scrollToSection('feedback')" class="py-2.5 px-3 text-left rounded-xl hover:bg-white/5 text-zinc-200">Feedback</button>
-          <button onclick="setView('${state.isAdminAuth ? 'admin-dashboard' : 'admin-login'}')" class="py-2.5 px-3 text-left rounded-xl border border-white/10 text-violet-300 flex items-center gap-2">
-            <i data-lucide="lock" class="w-4 h-4"></i>
-            ${state.isAdminAuth ? 'Admin Dashboard' : 'Admin Login'}
-          </button>
-        `;
-      } else {
-        mobileMenu.classList.add('hidden');
-      }
-      refreshIcons();
-    }
-
-    function renderHomeView() {
-      const cfg = state.siteConfig;
-      const approvedFeedback = state.feedbacks.filter((f) => f.status === 'Approved');
-      const galleryEvents = ['All', ...Array.from(new Set(state.gallery.map((g) => g.eventName).filter(Boolean)))];
-      const filteredGallery = state.galleryFilter === 'All'
-        ? state.gallery
-        : state.gallery.filter((g) => g.eventName === state.galleryFilter);
-
-      return `
-        <main>
-          <!-- HERO & LIVE DASHBOARD SECTION -->
-          <section id="home" class="relative min-h-[86vh] flex flex-col items-center justify-center px-4 sm:px-6 lg:px-8 pt-16 pb-20 overflow-hidden">
-            <div class="relative max-w-5xl mx-auto text-center flex flex-col items-center">
-              <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/5 border border-violet-500/30 backdrop-blur-md text-xs sm:text-sm font-medium text-violet-200 mb-6 shadow-[0_0_25px_rgba(139,92,246,0.2)]">
-                <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-                ${escapeHtml(cfg.liveBadgeText)}
-              </div>
-
-              <h1 class="text-4xl sm:text-6xl lg:text-7xl font-black tracking-tight leading-[1.06] mb-6">
-                <span class="bg-gradient-to-r from-white via-purple-100 to-white bg-clip-text text-transparent">${escapeHtml(cfg.heroLine1)}</span><br />
-                <span class="bg-gradient-to-r from-violet-400 via-fuchsia-400 to-blue-400 bg-clip-text text-transparent drop-shadow-[0_0_32px_rgba(168,85,247,0.4)]">${escapeHtml(cfg.heroLine2)}</span>
-              </h1>
-
-              <p class="max-w-2xl text-base sm:text-lg text-zinc-300 leading-relaxed mb-8">
-                ${escapeHtml(cfg.heroDescription)}
-              </p>
-
-              <!-- Live Countdown Dashboard -->
-              <div class="grid grid-cols-4 gap-3 sm:gap-4 mb-9 w-full max-w-lg">
-                <div class="glass-card rounded-2xl p-3 sm:p-4 text-center">
-                  <div id="cd-days" class="text-2xl sm:text-3xl font-black text-white">00</div>
-                  <div class="text-[10px] sm:text-xs uppercase tracking-widest text-violet-300 mt-1">Days</div>
-                </div>
-                <div class="glass-card rounded-2xl p-3 sm:p-4 text-center">
-                  <div id="cd-hours" class="text-2xl sm:text-3xl font-black text-white">00</div>
-                  <div class="text-[10px] sm:text-xs uppercase tracking-widest text-blue-300 mt-1">Hours</div>
-                </div>
-                <div class="glass-card rounded-2xl p-3 sm:p-4 text-center">
-                  <div id="cd-mins" class="text-2xl sm:text-3xl font-black text-white">00</div>
-                  <div class="text-[10px] sm:text-xs uppercase tracking-widest text-fuchsia-300 mt-1">Mins</div>
-                </div>
-                <div class="glass-card rounded-2xl p-3 sm:p-4 text-center">
-                  <div id="cd-secs" class="text-2xl sm:text-3xl font-black text-emerald-400">00</div>
-                  <div class="text-[10px] sm:text-xs uppercase tracking-widest text-zinc-400 mt-1">Secs</div>
-                </div>
-              </div>
-
-              <!-- Event Meta Pills -->
-              <div class="flex flex-wrap items-center justify-center gap-3 mb-10">
-                <div class="flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-white/5 border border-white/10 backdrop-blur-md text-sm text-zinc-200">
-                  <i data-lucide="calendar" class="w-4 h-4 text-violet-400"></i> ${escapeHtml(cfg.date)}
-                </div>
-                <div class="flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-white/5 border border-white/10 backdrop-blur-md text-sm text-zinc-200">
-                  <i data-lucide="clock" class="w-4 h-4 text-blue-400"></i> ${escapeHtml(cfg.time)}
-                </div>
-                <div class="flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-white/5 border border-white/10 backdrop-blur-md text-sm text-zinc-200">
-                  <i data-lucide="map-pin" class="w-4 h-4 text-fuchsia-400"></i> ${escapeHtml(cfg.venue)}
-                </div>
-              </div>
-
-              <!-- Primary CTA Buttons -->
-              <div class="flex flex-col sm:flex-row items-center gap-4 w-full sm:w-auto">
-                <button onclick="openRegisterModal()" class="w-full sm:w-auto px-8 py-4 rounded-2xl bg-gradient-to-r from-violet-600 via-purple-600 to-blue-600 hover:from-violet-500 hover:to-blue-500 text-white font-bold text-base shadow-[0_0_35px_rgba(139,92,246,0.55)] hover:shadow-[0_0_45px_rgba(139,92,246,0.75)] transition-all hover:-translate-y-0.5 flex items-center justify-center gap-2">
-                  <i data-lucide="zap" class="w-5 h-5 fill-white"></i> ${escapeHtml(cfg.registerBtnText)}
-                </button>
-                <button onclick="scrollToSection('gallery')" class="w-full sm:w-auto px-8 py-4 rounded-2xl bg-white/5 hover:bg-white/10 border border-white/15 backdrop-blur-md text-white font-semibold text-base transition-all flex items-center justify-center gap-2">
-                  ${escapeHtml(cfg.galleryBtnText)} <i data-lucide="chevron-right" class="w-4 h-4"></i>
-                </button>
-              </div>
-            </div>
-
-            <!-- Live Stats Bar -->
-            <div class="max-w-5xl mx-auto w-full mt-16 grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <div class="glass-card rounded-3xl p-5 flex items-center gap-4">
-                <div class="w-12 h-12 rounded-2xl bg-violet-500/15 border border-violet-500/30 flex items-center justify-center shrink-0">
-                  <i data-lucide="users" class="w-6 h-6 text-violet-400"></i>
-                </div>
-                <div>
-                  <div class="text-2xl font-extrabold text-white">${state.students.length}</div>
-                  <div class="text-xs text-zinc-400">Live Registrations</div>
-                </div>
-              </div>
-              <div class="glass-card rounded-3xl p-5 flex items-center gap-4">
-                <div class="w-12 h-12 rounded-2xl bg-blue-500/15 border border-blue-500/30 flex items-center justify-center shrink-0">
-                  <i data-lucide="image" class="w-6 h-6 text-blue-400"></i>
-                </div>
-                <div>
-                  <div class="text-2xl font-extrabold text-white">${state.gallery.length}</div>
-                  <div class="text-xs text-zinc-400">Gallery Snapshots</div>
-                </div>
-              </div>
-              <div class="glass-card rounded-3xl p-5 flex items-center gap-4">
-                <div class="w-12 h-12 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center shrink-0">
-                  <i data-lucide="shield-check" class="w-6 h-6 text-emerald-400"></i>
-                </div>
-                <div>
-                  <div class="text-2xl font-extrabold text-white">Verified</div>
-                  <div class="text-xs text-zinc-400">Instant Booking ID Pass</div>
-                </div>
-              </div>
-            </div>
-          </section>
-
-          <!-- EVENT HIGHLIGHTS SECTION -->
-          <section id="highlights" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20 border-t border-white/5">
-            <div class="text-center mb-12">
-              <div class="text-xs font-bold tracking-[0.25em] text-violet-400 uppercase mb-3">Why You Can't Miss It</div>
-              <h2 class="text-3xl sm:text-4xl font-extrabold text-white">Night Highlights</h2>
-            </div>
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-              <div class="glass-card p-6 rounded-3xl transition-all hover:-translate-y-1">
-                <div class="w-12 h-12 rounded-2xl bg-fuchsia-500/15 border border-fuchsia-500/30 flex items-center justify-center mb-4">
-                  <i data-lucide="music" class="w-6 h-6 text-fuchsia-400"></i>
-                </div>
-                <h3 class="text-lg font-bold text-white mb-1.5">Live DJ &amp; Techno</h3>
-                <p class="text-sm text-zinc-400 leading-relaxed">High-energy Bollywood, EDM &amp; Techno sets till sunrise with concert-grade sound.</p>
-              </div>
-              <div class="glass-card p-6 rounded-3xl transition-all hover:-translate-y-1">
-                <div class="w-12 h-12 rounded-2xl bg-violet-500/15 border border-violet-500/30 flex items-center justify-center mb-4">
-                  <i data-lucide="sparkles" class="w-6 h-6 text-violet-400"></i>
-                </div>
-                <h3 class="text-lg font-bold text-white mb-1.5">Rooftop Vibe</h3>
-                <p class="text-sm text-zinc-400 leading-relaxed">UV lights, lasers, fog machines &amp; a dedicated photo booth under the Bhopal skyline.</p>
-              </div>
-              <div class="glass-card p-6 rounded-3xl transition-all hover:-translate-y-1">
-                <div class="w-12 h-12 rounded-2xl bg-blue-500/15 border border-blue-500/30 flex items-center justify-center mb-4">
-                  <i data-lucide="ticket" class="w-6 h-6 text-blue-400"></i>
-                </div>
-                <h3 class="text-lg font-bold text-white mb-1.5">Digital Pass System</h3>
-                <p class="text-sm text-zinc-400 leading-relaxed">Register online in 20 seconds and receive your unique Booking ID for fast-track entry.</p>
-              </div>
-              <div class="glass-card p-6 rounded-3xl transition-all hover:-translate-y-1">
-                <div class="w-12 h-12 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center mb-4">
-                  <i data-lucide="camera" class="w-6 h-6 text-emerald-400"></i>
-                </div>
-                <h3 class="text-lg font-bold text-white mb-1.5">Aftermovie &amp; Photos</h3>
-                <p class="text-sm text-zinc-400 leading-relaxed">Professional photographers covering the night—all memories uploaded live to our Gallery.</p>
-              </div>
-            </div>
-          </section>
-
-          <!-- PHOTO GALLERY SECTION -->
-          <section id="gallery" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20 border-t border-white/5">
-            <div class="flex flex-col sm:flex-row sm:items-end justify-between mb-10 gap-4">
-              <div>
-                <div class="text-xs font-bold tracking-[0.25em] text-blue-400 uppercase mb-3">${escapeHtml(cfg.gallerySubLabel)}</div>
-                <h2 class="text-3xl sm:text-4xl font-extrabold text-white">${escapeHtml(cfg.galleryTitle)}</h2>
-              </div>
-              ${
-                state.gallery.length > 0
-                  ? `<div class="flex flex-wrap gap-2">
-                      ${galleryEvents
-                        .map(
-                          (ev) => `
-                        <button onclick="setGalleryFilter('${escapeHtml(ev)}')" class="px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all ${
-                            state.galleryFilter === ev
-                              ? 'bg-violet-600 text-white'
-                              : 'bg-white/5 text-zinc-400 hover:text-white border border-white/10'
-                          }">${escapeHtml(ev)}</button>`
-                        )
-                        .join('')}
-                    </div>`
-                  : ''
-              }
-            </div>
-
-            ${
-              state.gallery.length === 0
-                ? `<div class="p-16 text-center rounded-3xl glass-card border-dashed border-white/15">
-                    <div class="w-16 h-16 mx-auto mb-4 rounded-2xl bg-violet-500/10 border border-violet-500/20 flex items-center justify-center">
-                      <i data-lucide="camera" class="w-8 h-8 text-violet-400 opacity-80"></i>
-                    </div>
-                    <h3 class="text-xl font-bold text-white mb-2">Memories are waiting to be created.</h3>
-                    <p class="text-sm text-zinc-400 max-w-md mx-auto">Photos uploaded by the event admin will appear here automatically in real time.</p>
-                  </div>`
-                : `<div class="columns-1 sm:columns-2 lg:columns-3 gap-5 space-y-5">
-                    ${filteredGallery
-                      .map(
-                        (photo) => `
-                      <div onclick="openLightbox('${photo.id}')" class="break-inside-avoid group relative rounded-3xl overflow-hidden bg-white/5 border border-white/10 cursor-pointer hover:border-violet-500/50 transition-all shadow-xl">
-                        <img src="${escapeHtml(photo.url)}" alt="${escapeHtml(photo.caption)}" onerror="this.src='https://placehold.co/600x400/181825/a78bfa?text=Image+Unavailable'" class="w-full h-auto object-cover transition-transform duration-500 group-hover:scale-105" />
-                        <div class="absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex flex-col justify-end p-5">
-                          <span class="text-[11px] font-semibold text-violet-300 uppercase tracking-wider">${escapeHtml(photo.eventName)}</span>
-                          <p class="text-white font-semibold text-base mt-1">${escapeHtml(photo.caption)}</p>
-                        </div>
-                      </div>`
-                      )
-                      .join('')}
-                  </div>`
-            }
-          </section>
-
-          <!-- STUDENT FEEDBACK SECTION -->
-          <section id="feedback" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20 border-t border-white/5">
-            <div class="grid grid-cols-1 lg:grid-cols-12 gap-12 items-start">
-              <div class="lg:col-span-7">
-                <div class="text-xs font-bold tracking-[0.25em] text-fuchsia-400 uppercase mb-3">${escapeHtml(cfg.feedbackSubLabel)}</div>
-                <h2 class="text-3xl sm:text-4xl font-extrabold text-white mb-4">${escapeHtml(cfg.feedbackTitle)}</h2>
-                <p class="text-zinc-400 mb-8">Only feedback approved by the admin is displayed publicly.</p>
-                ${
-                  approvedFeedback.length === 0
-                    ? `<div class="p-14 text-center rounded-3xl glass-card border-dashed border-white/15">
-                        <div class="w-14 h-14 mx-auto mb-4 rounded-2xl bg-fuchsia-500/10 border border-fuchsia-500/20 flex items-center justify-center">
-                          <i data-lucide="message-square" class="w-7 h-7 text-fuchsia-400 opacity-80"></i>
-                        </div>
-                        <h3 class="text-lg font-bold text-white mb-1">No feedback available yet.</h3>
-                        <p class="text-sm text-zinc-400">Be the first to share your experience using the form.</p>
-                      </div>`
-                    : `<div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
-                        ${approvedFeedback
-                          .map(
-                            (fb) => `
-                          <div class="p-6 rounded-3xl glass-card flex flex-col justify-between">
-                            <div>
-                              <div class="flex items-center gap-1 mb-3">
-                                ${[1, 2, 3, 4, 5]
-                                  .map(
-                                    (s) => `<i data-lucide="star" class="w-4 h-4 ${s <= fb.rating ? 'fill-amber-400 text-amber-400' : 'text-zinc-700'}"></i>`
-                                  )
-                                  .join('')}
-                              </div>
-                              <p class="text-zinc-200 text-sm leading-relaxed mb-4">&ldquo;${escapeHtml(fb.comment)}&rdquo;</p>
-                            </div>
-                            <div class="flex items-center justify-between pt-3 border-t border-white/10">
-                              <span class="text-sm font-semibold text-white">${escapeHtml(fb.studentName)}</span>
-                              <span class="text-[11px] text-zinc-500">${new Date(fb.createdAt).toLocaleDateString('en-IN')}</span>
-                            </div>
-                          </div>`
-                          )
-                          .join('')}
-                      </div>`
-                }
-              </div>
-
-              <!-- Public Feedback Submission Form -->
-              <div class="lg:col-span-5">
-                <form onsubmit="handleFeedbackSubmit(event)" class="p-6 sm:p-8 rounded-3xl glass-card space-y-4">
-                  <h3 class="text-xl font-bold text-white">Share Your Vibe</h3>
-                  <div>
-                    <label class="block text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-1.5">Your Name</label>
-                    <input id="fb-name" type="text" required placeholder="e.g. Aarav Sharma" class="w-full px-4 py-3 rounded-xl bg-black/40 border border-white/10 text-white placeholder-zinc-500 focus:outline-none focus:border-violet-500" />
-                  </div>
-                  <div>
-                    <label class="block text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-1.5">Rating</label>
-                    <div id="feedback-stars" class="flex gap-1.5">
-                      ${[1, 2, 3, 4, 5]
-                        .map(
-                          (n) => `
-                        <button type="button" onclick="setFeedbackRating(${n})" class="p-1.5 rounded-lg hover:bg-white/5 transition-colors">
-                          <i data-lucide="star" class="w-6 h-6 ${n <= state.feedbackRating ? 'fill-amber-400 text-amber-400' : 'text-zinc-600'}"></i>
-                        </button>`
-                        )
-                        .join('')}
-                    </div>
-                  </div>
-                  <div>
-                    <label class="block text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-1.5">Feedback</label>
-                    <textarea id="fb-comment" required rows="4" placeholder="How was your experience?" class="w-full px-4 py-3 rounded-xl bg-black/40 border border-white/10 text-white placeholder-zinc-500 focus:outline-none focus:border-violet-500 resize-none"></textarea>
-                  </div>
-                  <button type="submit" class="w-full py-3.5 rounded-xl bg-gradient-to-r from-violet-600 to-blue-600 hover:from-violet-500 hover:to-blue-500 text-white font-bold transition-all">
-                    Submit Feedback
-                  </button>
-                </form>
-              </div>
-            </div>
-          </section>
-
-          <!-- FOOTER -->
-          <footer class="border-t border-white/10 bg-[#05050A]/90 py-10">
-            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-sm text-zinc-400">
-              <div class="flex items-center gap-2.5">
-                <i data-lucide="sparkles" class="w-4 h-4 text-violet-400"></i>
-                <span class="font-bold tracking-widest text-white">${escapeHtml(cfg.brandName)}</span>
-                <span class="text-zinc-600">•</span>
-                <span>${escapeHtml(cfg.footerText)}</span>
-              </div>
-              <div class="flex items-center gap-5">
-                <button onclick="scrollToSection('home')" class="hover:text-white transition-colors">Home</button>
-                <button onclick="scrollToSection('highlights')" class="hover:text-white transition-colors">Highlights</button>
-                <button onclick="scrollToSection('gallery')" class="hover:text-white transition-colors">Gallery</button>
-                <button onclick="scrollToSection('feedback')" class="hover:text-white transition-colors">Feedback</button>
-              </div>
-            </div>
-          </footer>
-        </main>
-      `;
-    }
-
-    function renderAdminLoginView() {
-      return `
-        <main class="min-h-[calc(100vh-5rem)] flex items-center justify-center px-4 py-16">
-          <div class="w-full max-w-md p-8 rounded-3xl glass-card shadow-2xl animate-fade-in">
-            <div class="w-14 h-14 mx-auto mb-5 rounded-2xl bg-gradient-to-br from-violet-600 to-blue-600 flex items-center justify-center shadow-[0_0_25px_rgba(139,92,246,0.45)]">
-              <i data-lucide="shield-check" class="w-7 h-7 text-white"></i>
-            </div>
-            <h2 class="text-2xl font-extrabold text-center text-white mb-1">Admin Console</h2>
-            <p class="text-sm text-center text-zinc-400 mb-6">Protected login. Enter your admin credentials to manage the event.</p>
-            <div id="login-error" class="hidden mb-4 p-3 rounded-xl bg-rose-500/15 border border-rose-500/30 text-xs text-rose-300 text-center"></div>
-            <form onsubmit="handleAdminLogin(event)" class="space-y-4">
-              <div>
-                <label class="block text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-1.5">Admin Email</label>
-                <input id="login-email" type="email" required placeholder="admin@example.com" class="w-full px-4 py-3 rounded-xl bg-black/40 border border-white/10 text-white placeholder-zinc-500 focus:outline-none focus:border-violet-500" />
-              </div>
-              <div>
-                <label class="block text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-1.5">Password</label>
-                <input id="login-password" type="password" required placeholder="••••••••" class="w-full px-4 py-3 rounded-xl bg-black/40 border border-white/10 text-white placeholder-zinc-500 focus:outline-none focus:border-violet-500" />
-              </div>
-              <button id="login-submit-btn" type="submit" class="w-full py-3.5 rounded-xl bg-gradient-to-r from-violet-600 to-blue-600 hover:from-violet-500 hover:to-blue-500 text-white font-bold transition-all disabled:opacity-60">
-                Sign In
-              </button>
-              <button type="button" onclick="setView('home')" class="w-full py-2 text-sm text-zinc-400 hover:text-white transition-colors">
-                Back to Public Site
-              </button>
-            </form>
+    <!-- PUBLIC FEEDBACK FORM -->
+    <div class="card">
+      <h2>Submit Feedback</h2>
+      <form id="feedbackForm">
+        <div class="grid-2">
+          <div>
+            <label>Your Name</label>
+            <input type="text" id="fbName" placeholder="Enter your name" required />
           </div>
-        </main>
-      `;
-    }
-
-    function renderAdminDashboardView() {
-      const totalStudents = state.students.length;
-      const fullyPaidCount = state.students.filter((s) => s.paymentStatus === 'Fully Paid').length;
-      const totalReceived = state.students.reduce((sum, s) => sum + (Number(s.amountReceived) || 0), 0);
-      const totalRemaining = state.students.reduce((sum, s) => sum + (Number(s.remainingBalance) || 0), 0);
-
-      const tabs = [
-        { id: 'overview', label: 'Overview', icon: 'users' },
-        { id: 'settings', label: 'Site & Password', icon: 'sliders-horizontal' },
-        { id: 'gallery', label: 'Gallery', icon: 'image' },
-        { id: 'feedback', label: 'Feedback', icon: 'message-square' },
-        { id: 'supabase', label: 'Supabase SQL', icon: 'database' },
-      ];
-
-      let tabContent = '';
-      if (state.adminTab === 'overview') {
-        tabContent = `
-          <div class="space-y-8 animate-fade-in">
-            <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
-              ${renderKpiCard('Total Registered', totalStudents, 'users', 'violet')}
-              ${renderKpiCard('Fully Paid', fullyPaidCount, 'check-circle-2', 'emerald')}
-              ${renderKpiCard('Total Received', formatCurrency(totalReceived), 'indian-rupee', 'blue')}
-              ${renderKpiCard('Pending Balance', formatCurrency(totalRemaining), 'alert-circle', 'rose')}
-            </div>
-
-            <div class="flex flex-col md:flex-row gap-3 justify-between items-stretch md:items-center">
-              <div class="flex flex-col sm:flex-row gap-3 flex-1">
-                <div class="relative flex-1 max-w-md">
-                  <i data-lucide="search" class="w-4 h-4 text-zinc-500 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
-                  <input type="text" value="${escapeHtml(state.searchQuery)}" oninput="handleSearchChange(this.value)" placeholder="Search by name, phone, or booking ID..." class="w-full pl-10 pr-4 py-2.5 rounded-xl bg-white/5 border border-white/10 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-violet-500" />
-                </div>
-                <select onchange="handleStatusFilterChange(this.value)" class="px-4 py-2.5 rounded-xl bg-[#0B0B14] border border-white/10 text-sm text-white focus:outline-none focus:border-violet-500">
-                  <option value="All" ${state.statusFilter === 'All' ? 'selected' : ''}>All Statuses</option>
-                  <option value="Pending" ${state.statusFilter === 'Pending' ? 'selected' : ''}>Pending</option>
-                  <option value="Token Paid" ${state.statusFilter === 'Token Paid' ? 'selected' : ''}>Token Paid</option>
-                  <option value="Partially Paid" ${state.statusFilter === 'Partially Paid' ? 'selected' : ''}>Partially Paid</option>
-                  <option value="Fully Paid" ${state.statusFilter === 'Fully Paid' ? 'selected' : ''}>Fully Paid</option>
-                </select>
-              </div>
-              <div class="flex items-center gap-2">
-                <button onclick="openRegisterModal()" class="px-4 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-sm font-semibold flex items-center gap-2">
-                  <i data-lucide="plus" class="w-4 h-4"></i> Add Student
-                </button>
-                <button onclick="handleExportCSV()" class="px-4 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-zinc-200 text-sm font-semibold flex items-center gap-2">
-                  <i data-lucide="file-spreadsheet" class="w-4 h-4 text-emerald-400"></i> Export CSV
-                </button>
-              </div>
-            </div>
-
-            <div id="students-table-wrapper" class="rounded-3xl glass-card overflow-hidden"></div>
+          <div>
+            <label>Rating (1 - 5)</label>
+            <select id="fbRating">
+              <option value="5">5 - Excellent</option>
+              <option value="4">4 - Good</option>
+              <option value="3">3 - Average</option>
+              <option value="2">2 - Poor</option>
+              <option value="1">1 - Very Poor</option>
+            </select>
           </div>
-        `;
-      } else if (state.adminTab === 'settings') {
-        const cfg = state.siteConfig;
-        tabContent = `
-          <div class="space-y-6 animate-fade-in">
-            <!-- Admin Security & Password Card -->
-            <form onsubmit="handleUpdateAdminPassword(event)" class="p-6 sm:p-8 rounded-3xl glass-card border border-violet-500/30 space-y-5">
-              <div class="pb-4 border-b border-white/10">
-                <h2 class="text-xl font-bold text-white flex items-center gap-2">
-                  <i data-lucide="lock" class="w-5 h-5 text-emerald-400"></i>
-                  Admin Security &amp; Password
-                </h2>
-                <p class="text-xs text-zinc-400 mt-1">Change your Supabase Auth email or password. Credentials are managed by Supabase.</p>
-              </div>
-              <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div>
-                  <label class="block text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-1.5">Admin Email</label>
-                  <input id="sec-admin-email" type="email" required value="${escapeHtml(state.adminEmail)}" class="w-full px-4 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-sm focus:outline-none focus:border-emerald-500" />
-                </div>
-                <div>
-                  <label class="block text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-1.5">Current Password *</label>
-                  <input id="sec-current-pass" type="password" required placeholder="Enter current password" class="w-full px-4 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-sm focus:outline-none focus:border-emerald-500" />
-                </div>
-                <div>
-                  <label class="block text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-1.5">New Password</label>
-                  <input id="sec-new-pass" type="password" placeholder="At least 8 characters" class="w-full px-4 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-sm focus:outline-none focus:border-emerald-500" />
-                </div>
-                <div>
-                  <label class="block text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-1.5">Confirm New Password</label>
-                  <input id="sec-confirm-pass" type="password" placeholder="Repeat new password" class="w-full px-4 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-sm focus:outline-none focus:border-emerald-500" />
-                </div>
-              </div>
-              <div class="flex justify-end">
-                <button type="submit" class="px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-bold flex items-center gap-2">
-                  <i data-lucide="key-round" class="w-4 h-4"></i> Update Password
-                </button>
-              </div>
-            </form>
-
-            <!-- Front Page Editor -->
-            <form onsubmit="handleSaveSiteSettings(event)" class="p-6 sm:p-8 rounded-3xl glass-card space-y-6">
-              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-white/10">
-                <div>
-                  <h2 class="text-xl font-bold text-white flex items-center gap-2">
-                    <i data-lucide="sliders-horizontal" class="w-5 h-5 text-violet-400"></i>
-                    Live Front-Page Editor (Global Cloud Sync)
-                  </h2>
-                  <p class="text-xs text-zinc-400 mt-1">Saves directly to Supabase so every visitor on every device sees your changes live.</p>
-                </div>
-                <button type="button" onclick="setView('home')" class="px-4 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 text-xs font-semibold text-violet-200 flex items-center gap-2 shrink-0">
-                  <i data-lucide="external-link" class="w-3.5 h-3.5"></i> Preview Homepage
-                </button>
-              </div>
-
-              <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div>
-                  <label class="block text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-1.5">Brand / Event Name</label>
-                  <input id="cfg-brandName" type="text" value="${escapeHtml(cfg.brandName)}" class="w-full px-4 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-sm focus:outline-none focus:border-violet-500" />
-                </div>
-                <div>
-                  <label class="block text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-1.5">Tagline (leave blank to hide)</label>
-                  <input id="cfg-tagline" type="text" value="${escapeHtml(cfg.tagline)}" class="w-full px-4 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-sm focus:outline-none focus:border-violet-500" />
-                </div>
-                <div class="md:col-span-2">
-                  <label class="block text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-1.5">Top Live Badge Text</label>
-                  <input id="cfg-liveBadgeText" type="text" value="${escapeHtml(cfg.liveBadgeText)}" class="w-full px-4 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-sm focus:outline-none focus:border-violet-500" />
-                </div>
-                <div>
-                  <label class="block text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-1.5">Hero Heading Line 1</label>
-                  <input id="cfg-heroLine1" type="text" value="${escapeHtml(cfg.heroLine1)}" class="w-full px-4 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-sm focus:outline-none focus:border-violet-500" />
-                </div>
-                <div>
-                  <label class="block text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-1.5">Hero Heading Line 2</label>
-                  <input id="cfg-heroLine2" type="text" value="${escapeHtml(cfg.heroLine2)}" class="w-full px-4 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-sm focus:outline-none focus:border-violet-500" />
-                </div>
-                <div class="md:col-span-2">
-                  <label class="block text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-1.5">Hero Description</label>
-                  <textarea id="cfg-heroDescription" rows="3" class="w-full px-4 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-sm focus:outline-none focus:border-violet-500 resize-none">${escapeHtml(cfg.heroDescription)}</textarea>
-                </div>
-              </div>
-
-              <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 pt-2 border-t border-white/10">
-                <div>
-                  <label class="block text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-1.5">Event Date Text</label>
-                  <input id="cfg-date" type="text" value="${escapeHtml(cfg.date)}" class="w-full px-4 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-sm focus:outline-none focus:border-violet-500" />
-                </div>
-                <div>
-                  <label class="block text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-1.5">Countdown Target</label>
-                  <input id="cfg-targetDateISO" type="datetime-local" value="${escapeHtml((cfg.targetDateISO || '').slice(0, 16))}" class="w-full px-4 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-sm focus:outline-none focus:border-violet-500" />
-                </div>
-                <div>
-                  <label class="block text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-1.5">Event Time</label>
-                  <input id="cfg-time" type="text" value="${escapeHtml(cfg.time)}" class="w-full px-4 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-sm focus:outline-none focus:border-violet-500" />
-                </div>
-                <div>
-                  <label class="block text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-1.5">Venue</label>
-                  <input id="cfg-venue" type="text" value="${escapeHtml(cfg.venue)}" class="w-full px-4 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-sm focus:outline-none focus:border-violet-500" />
-                </div>
-              </div>
-
-              <div class="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 border-t border-white/10">
-                <div>
-                  <label class="block text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-1.5">Register Button Label</label>
-                  <input id="cfg-registerBtnText" type="text" value="${escapeHtml(cfg.registerBtnText)}" class="w-full px-4 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-sm focus:outline-none focus:border-violet-500" />
-                </div>
-                <div>
-                  <label class="block text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-1.5">Gallery Button Label</label>
-                  <input id="cfg-galleryBtnText" type="text" value="${escapeHtml(cfg.galleryBtnText)}" class="w-full px-4 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-sm focus:outline-none focus:border-violet-500" />
-                </div>
-                <div>
-                  <label class="block text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-1.5">Gallery Sub-Label</label>
-                  <input id="cfg-gallerySubLabel" type="text" value="${escapeHtml(cfg.gallerySubLabel)}" class="w-full px-4 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-sm focus:outline-none focus:border-violet-500" />
-                </div>
-                <div>
-                  <label class="block text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-1.5">Gallery Title</label>
-                  <input id="cfg-galleryTitle" type="text" value="${escapeHtml(cfg.galleryTitle)}" class="w-full px-4 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-sm focus:outline-none focus:border-violet-500" />
-                </div>
-                <div>
-                  <label class="block text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-1.5">Feedback Sub-Label</label>
-                  <input id="cfg-feedbackSubLabel" type="text" value="${escapeHtml(cfg.feedbackSubLabel)}" class="w-full px-4 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-sm focus:outline-none focus:border-violet-500" />
-                </div>
-                <div>
-                  <label class="block text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-1.5">Feedback Title</label>
-                  <input id="cfg-feedbackTitle" type="text" value="${escapeHtml(cfg.feedbackTitle)}" class="w-full px-4 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-sm focus:outline-none focus:border-violet-500" />
-                </div>
-                <div class="md:col-span-2">
-                  <label class="block text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-1.5">Footer Text</label>
-                  <input id="cfg-footerText" type="text" value="${escapeHtml(cfg.footerText)}" class="w-full px-4 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-sm focus:outline-none focus:border-violet-500" />
-                </div>
-              </div>
-
-              <div class="flex flex-col sm:flex-row items-center justify-end gap-3 pt-4 border-t border-white/10">
-                <button type="button" onclick="handleResetSiteSettings()" class="w-full sm:w-auto px-5 py-3 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-zinc-300 text-sm font-semibold flex items-center justify-center gap-2">
-                  <i data-lucide="rotate-ccw" class="w-4 h-4"></i> Reset to Default
-                </button>
-                <button type="submit" class="w-full sm:w-auto px-6 py-3 rounded-xl bg-gradient-to-r from-violet-600 to-blue-600 hover:from-violet-500 hover:to-blue-500 text-white text-sm font-bold shadow-[0_0_25px_rgba(139,92,246,0.35)] flex items-center justify-center gap-2">
-                  <i data-lucide="save" class="w-4 h-4"></i> Save Changes Globally
-                </button>
-              </div>
-            </form>
-          </div>
-        `;
-      } else if (state.adminTab === 'gallery') {
-        tabContent = `
-          <div class="space-y-6 animate-fade-in">
-            <form onsubmit="handleAddPhoto(event)" class="p-6 rounded-3xl glass-card grid grid-cols-1 md:grid-cols-5 gap-3 items-end">
-              <div class="md:col-span-2">
-                <label class="text-xs text-zinc-400">Image URL</label>
-                <input id="gallery-url" type="url" required placeholder="https://..." class="w-full mt-1 px-4 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-sm focus:outline-none focus:border-violet-500" />
-              </div>
-              <div>
-                <label class="text-xs text-zinc-400">Caption</label>
-                <input id="gallery-caption" type="text" required placeholder="Rooftop lights" class="w-full mt-1 px-4 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-sm focus:outline-none focus:border-violet-500" />
-              </div>
-              <div>
-                <label class="text-xs text-zinc-400">Event Name</label>
-                <input id="gallery-event" type="text" value="${escapeHtml(state.siteConfig.brandName)}" class="w-full mt-1 px-4 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-sm focus:outline-none focus:border-violet-500" />
-              </div>
-              <button type="submit" class="py-2.5 px-4 rounded-xl bg-violet-600 hover:bg-violet-500 text-white font-semibold text-sm flex items-center justify-center gap-2">
-                <i data-lucide="upload" class="w-4 h-4"></i> Add Photo
-              </button>
-            </form>
-            ${
-              state.gallery.length === 0
-                ? `<div class="p-14 text-center rounded-3xl glass-card text-zinc-400">No gallery photos uploaded yet.</div>`
-                : `<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                    ${state.gallery
-                      .map(
-                        (p) => `
-                      <div class="rounded-2xl overflow-hidden glass-card group">
-                        <img src="${escapeHtml(p.url)}" alt="${escapeHtml(p.caption)}" onerror="this.src='https://placehold.co/600x400/181825/a78bfa?text=Image+Unavailable'" class="w-full h-48 object-cover" />
-                        <div class="p-3 flex items-center justify-between">
-                          <div>
-                            <div class="text-sm font-semibold text-white">${escapeHtml(p.caption)}</div>
-                            <div class="text-xs text-zinc-500">${escapeHtml(p.eventName)}</div>
-                          </div>
-                          <button onclick="openDeletePhotoModal('${p.id}')" class="p-2 rounded-lg hover:bg-rose-500/20 text-zinc-400 hover:text-rose-400">
-                            <i data-lucide="trash-2" class="w-4 h-4"></i>
-                          </button>
-                        </div>
-                      </div>`
-                      )
-                      .join('')}
-                  </div>`
-            }
-          </div>
-        `;
-      } else if (state.adminTab === 'feedback') {
-        tabContent = `
-          <div class="space-y-4 animate-fade-in">
-            ${
-              state.feedbacks.length === 0
-                ? `<div class="p-14 text-center rounded-3xl glass-card text-zinc-400">No feedback submissions yet.</div>`
-                : state.feedbacks
-                    .map(
-                      (fb) => `
-                    <div class="p-5 rounded-2xl glass-card flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                      <div>
-                        <div class="flex items-center gap-2 mb-1">
-                          <span class="font-bold text-white">${escapeHtml(fb.studentName)}</span>
-                          <span class="text-xs px-2 py-0.5 rounded-full bg-white/10 text-zinc-300">${fb.status}</span>
-                          <span class="text-amber-400 text-xs">${'★'.repeat(fb.rating)}</span>
-                        </div>
-                        <p class="text-sm text-zinc-300">${escapeHtml(fb.comment)}</p>
-                      </div>
-                      <div class="flex items-center gap-2 shrink-0">
-                        ${
-                          fb.status !== 'Approved'
-                            ? `<button onclick="updateFeedbackStatus('${fb.id}', 'Approved')" class="px-3.5 py-1.5 rounded-lg bg-emerald-500/20 border border-emerald-500/30 text-emerald-300 text-xs font-semibold hover:bg-emerald-500/30">Approve</button>`
-                            : ''
-                        }
-                        ${
-                          fb.status !== 'Rejected'
-                            ? `<button onclick="updateFeedbackStatus('${fb.id}', 'Rejected')" class="px-3.5 py-1.5 rounded-lg bg-rose-500/15 border border-rose-500/30 text-rose-300 text-xs font-semibold hover:bg-rose-500/25">Reject</button>`
-                            : ''
-                        }
-                        <button onclick="deleteFeedback('${fb.id}')" class="p-2 rounded-lg hover:bg-white/10 text-zinc-400 hover:text-rose-400">
-                          <i data-lucide="trash-2" class="w-4 h-4"></i>
-                        </button>
-                      </div>
-                    </div>`
-                    )
-                    .join('')
-            }
-          </div>
-        `;
-      } else if (state.adminTab === 'supabase') {
-        tabContent = `
-          <div class="space-y-6 animate-fade-in">
-            <div class="p-6 rounded-3xl glass-card">
-              <div class="flex items-center justify-between mb-3">
-                <h3 class="font-bold text-white flex items-center gap-2">
-                  <i data-lucide="database" class="w-4 h-4 text-violet-400"></i> Environment Variables
-                </h3>
-                <button onclick="copyTextToClipboard(ENV_SNIPPET, () => showToast('Copied .env.local snippet!', 'success'))" class="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/15 text-xs font-semibold flex items-center gap-1.5">
-                  <i data-lucide="copy" class="w-3.5 h-3.5"></i> Copy
-                </button>
-              </div>
-              <pre class="p-4 rounded-xl bg-black/60 border border-white/10 text-xs text-emerald-300 overflow-x-auto">${escapeHtml(ENV_SNIPPET)}</pre>
-            </div>
-            <div class="p-6 rounded-3xl glass-card">
-              <div class="flex items-center justify-between mb-3">
-                <h3 class="font-bold text-white flex items-center gap-2">
-                  <i data-lucide="shield-check" class="w-4 h-4 text-blue-400"></i> PostgreSQL Schema &amp; RLS
-                </h3>
-                <button onclick="copyTextToClipboard(SUPABASE_SQL_SCHEMA, () => showToast('Copied Supabase SQL schema!', 'success'))" class="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/15 text-xs font-semibold flex items-center gap-1.5">
-                  <i data-lucide="copy" class="w-3.5 h-3.5"></i> Copy SQL
-                </button>
-              </div>
-              <pre class="p-4 rounded-xl bg-black/60 border border-white/10 text-xs text-zinc-300 overflow-x-auto max-h-96">${escapeHtml(SUPABASE_SQL_SCHEMA)}</pre>
-            </div>
-          </div>
-        `;
-      }
-
-      return `
-        <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
-          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
-            <div>
-              <h1 class="text-3xl font-extrabold text-white">Admin Dashboard</h1>
-              <p class="text-sm text-zinc-400 mt-1">Signed in as <span class="text-violet-300 font-medium">${escapeHtml(state.adminEmail)}</span></p>
-            </div>
-            <div class="flex flex-wrap items-center gap-2">
-              ${tabs
-                .map(
-                  (t) => `
-                <button onclick="setAdminTab('${t.id}')" class="px-4 py-2 rounded-xl text-sm font-semibold flex items-center gap-2 transition-all ${
-                    state.adminTab === t.id
-                      ? 'bg-violet-600 text-white shadow-[0_0_20px_rgba(139,92,246,0.35)]'
-                      : 'bg-white/5 text-zinc-300 hover:bg-white/10 border border-white/10'
-                  }">
-                  <i data-lucide="${t.icon}" class="w-4 h-4"></i> ${t.label}
-                </button>`
-                )
-                .join('')}
-            </div>
-          </div>
-          ${tabContent}
-        </main>
-      `;
-    }
-
-    function renderKpiCard(label, value, icon, accent) {
-      const accents = {
-        violet: 'text-violet-400 bg-violet-500/10 border-violet-500/20',
-        emerald: 'text-emerald-400 bg-emerald-500/10 border-emerald-500/20',
-        blue: 'text-blue-400 bg-blue-500/10 border-blue-500/20',
-        rose: 'text-rose-400 bg-rose-500/10 border-rose-500/20',
-      };
-      return `
-        <div class="p-5 rounded-3xl glass-card">
-          <div class="w-10 h-10 rounded-xl border flex items-center justify-center mb-3 ${accents[accent]}">
-            <i data-lucide="${icon}" class="w-5 h-5"></i>
-          </div>
-          <div class="text-2xl font-extrabold text-white">${value}</div>
-          <div class="text-xs text-zinc-400 mt-0.5">${label}</div>
         </div>
+        <label>Feedback Message</label>
+        <textarea id="fbMessage" rows="3" placeholder="Write your feedback..." required></textarea>
+        <button type="submit">Submit Feedback (Pending Approval)</button>
+      </form>
+    </div>
+
+    <!-- APPROVED FEEDBACKS ON PUBLIC WEBSITE -->
+    <div class="card">
+      <h2>Approved Feedbacks</h2>
+      <div id="approvedFeedbackList">Loading...</div>
+    </div>
+
+    <!-- ADMIN LOGIN / LOGOUT -->
+    <div class="card">
+      <h2>Admin Login</h2>
+      <div id="loginBox">
+        <form id="loginForm">
+          <div class="grid-2">
+            <div>
+              <label>Admin Email</label>
+              <input type="email" id="loginEmail" placeholder="admin@example.com" required />
+            </div>
+            <div>
+              <label>Password</label>
+              <input type="password" id="loginPassword" placeholder="••••••••" required />
+            </div>
+          </div>
+          <button type="submit">Login as Admin</button>
+        </form>
+      </div>
+      <div id="loggedInBox" class="hidden">
+        <p>Logged in as: <strong id="currentUserEmail"></strong> | Role: <strong id="currentUserRole"></strong></p>
+        <button id="logoutBtn" class="secondary" type="button">Logout</button>
+      </div>
+    </div>
+
+    <!-- ADMIN PANEL (ONLY VISIBLE WHEN LOGGED IN AS ADMIN) -->
+    <div id="adminPanel" class="hidden">
+      <!-- MANAGE ALL FEEDBACKS -->
+      <div class="card">
+        <h2>Admin: Manage Feedbacks</h2>
+        <div id="adminFeedbackList">Loading...</div>
+      </div>
+
+      <!-- ADD & VIEW STUDENTS -->
+      <div class="card">
+        <h2>Admin: Add Student</h2>
+        <form id="studentForm">
+          <div class="grid-2">
+            <div>
+              <label>Full Name</label>
+              <input type="text" id="stName" placeholder="Student full name" required />
+            </div>
+            <div>
+              <label>Roll Number</label>
+              <input type="text" id="stRoll" placeholder="e.g. STU-101" required />
+            </div>
+            <div>
+              <label>Class / Batch</label>
+              <input type="text" id="stClass" placeholder="e.g. BCA 2nd Year" required />
+            </div>
+            <div>
+              <label>Email (Optional)</label>
+              <input type="email" id="stEmail" placeholder="student@example.com" />
+            </div>
+            <div>
+              <label>Phone (Optional)</label>
+              <input type="text" id="stPhone" placeholder="9876543210" />
+            </div>
+          </div>
+          <button type="submit">Save Student to Supabase</button>
+        </form>
+
+        <h3>All Students (Visible to All Admins)</h3>
+        <div id="studentsTableWrapper">Loading students...</div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+
+    // APNA SUPABASE URL AUR ANON KEY YAHAN DALEIN
+    const SUPABASE_URL = 'https://YOUR-PROJECT-REF.supabase.co';
+    const SUPABASE_ANON_KEY = 'YOUR-SUPABASE-ANON-KEY';
+
+    const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    let currentUser = null;
+    let isCurrentUserAdmin = false;
+
+    const globalAlert = document.getElementById('globalAlert');
+    const authStatus = document.getElementById('authStatus');
+    const loginBox = document.getElementById('loginBox');
+    const loggedInBox = document.getElementById('loggedInBox');
+    const adminPanel = document.getElementById('adminPanel');
+
+    function showAlert(message, type = 'ok') {
+      globalAlert.textContent = message;
+      globalAlert.className = `status-msg ${type}`;
+    }
+
+    function escapeHtml(str = '') {
+      return String(str)
+        .replaceAll('&', '&amp;')
+        .replaceAll('<', '&lt;')
+        .replaceAll('>', '&gt;')
+        .replaceAll('"', '&quot;');
+    }
+
+    // Check current session & profile role
+    async function refreshAuthAndUI() {
+      const { data: { session }, error } = await supabase.auth.getSession();
+      if (error) {
+        showAlert('Auth check error: ' + error.message, 'err');
+      }
+
+      currentUser = session?.user || null;
+      isCurrentUserAdmin = false;
+
+      if (!currentUser) {
+        authStatus.textContent = 'Public mode active (Not logged in).';
+        loginBox.classList.remove('hidden');
+        loggedInBox.classList.add('hidden');
+        adminPanel.classList.add('hidden');
+        await loadApprovedFeedbacks();
+        return;
+      }
+
+      const { data: profile, error: profileError } = await supabase
+        .from('profiles')
+        .select('role, full_name')
+        .eq('id', currentUser.id)
+        .single();
+
+      if (profileError) {
+        authStatus.textContent = `Logged in as ${currentUser.email}, but profile not found.`;
+        showAlert('Profile error: ' + profileError.message, 'err');
+      } else {
+        isCurrentUserAdmin = profile?.role === 'admin';
+        authStatus.textContent = isCurrentUserAdmin
+          ? 'Connected as Admin — full access enabled.'
+          : 'Connected as standard user (Admin role required for admin panel).';
+      }
+
+      loginBox.classList.add('hidden');
+      loggedInBox.classList.remove('hidden');
+      document.getElementById('currentUserEmail').textContent = currentUser.email;
+      document.getElementById('currentUserRole').textContent = profile?.role || 'user';
+
+      if (isCurrentUserAdmin) {
+        adminPanel.classList.remove('hidden');
+        await Promise.all([
+          loadApprovedFeedbacks(),
+          loadAdminFeedbacks(),
+          loadStudents(),
+        ]);
+      } else {
+        adminPanel.classList.add('hidden');
+        await loadApprovedFeedbacks();
+      }
+    }
+
+    // 1. Submit Feedback (always starts as 'pending')
+    document.getElementById('feedbackForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const author_name = document.getElementById('fbName').value.trim();
+      const rating = Number(document.getElementById('fbRating').value);
+      const message = document.getElementById('fbMessage').value.trim();
+
+      const { error } = await supabase
+        .from('feedbacks')
+        .insert([{ author_name, rating, message, status: 'pending' }]);
+
+      if (error) {
+        showAlert('Feedback submit error: ' + error.message, 'err');
+        return;
+      }
+
+      e.target.reset();
+      showAlert('Feedback submitted! Admin approve karne ke baad website par dikhega.', 'ok');
+      if (isCurrentUserAdmin) await loadAdminFeedbacks();
+    });
+
+    // 2. Load Approved Feedbacks (Public)
+    async function loadApprovedFeedbacks() {
+      const box = document.getElementById('approvedFeedbackList');
+      const { data, error } = await supabase
+        .from('feedbacks')
+        .select('id, author_name, message, rating, created_at')
+        .eq('status', 'approved')
+        .order('created_at', { ascending: false });
+
+      if (error) {
+        box.innerHTML = `<p style="color:#dc2626;">Error loading approved feedbacks: ${escapeHtml(error.message)}</p>`;
+        return;
+      }
+
+      if (!data || data.length === 0) {
+        box.innerHTML = '<p>Abhi koi approved feedback nahi hai.</p>';
+        return;
+      }
+
+      box.innerHTML = data.map((fb) => `
+        <div class="item">
+          <strong>${escapeHtml(fb.author_name)}</strong> — Rating: ${fb.rating}/5
+          <span class="badge approved">approved</span>
+          <p style="margin:8px 0 0;">${escapeHtml(fb.message)}</p>
+        </div>
+      `).join('');
+    }
+
+    // 3. Admin: Load All Feedbacks & Approve/Reject
+    async function loadAdminFeedbacks() {
+      const box = document.getElementById('adminFeedbackList');
+      const { data, error } = await supabase
+        .from('feedbacks')
+        .select('*')
+        .order('created_at', { ascending: false });
+
+      if (error) {
+        box.innerHTML = `<p style="color:#dc2626;">Error: ${escapeHtml(error.message)}</p>`;
+        return;
+      }
+
+      if (!data || data.length === 0) {
+        box.innerHTML = '<p>Koi feedback record nahi mila.</p>';
+        return;
+      }
+
+      box.innerHTML = data.map((fb) => `
+        <div class="item">
+          <strong>${escapeHtml(fb.author_name)}</strong> (${fb.rating}/5)
+          <span class="badge ${escapeHtml(fb.status)}">${escapeHtml(fb.status)}</span>
+          <p style="margin:8px 0;">${escapeHtml(fb.message)}</p>
+          <button class="approve" data-id="${fb.id}" data-status="approved">Approve</button>
+          <button class="reject" data-id="${fb.id}" data-status="rejected">Reject</button>
+        </div>
+      `).join('');
+
+      box.querySelectorAll('button[data-id]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const id = btn.getAttribute('data-id');
+          const status = btn.getAttribute('data-status');
+
+          const { error: upErr } = await supabase
+            .from('feedbacks')
+            .update({
+              status,
+              reviewed_by: currentUser.id,
+              reviewed_at: new Date().toISOString(),
+            })
+            .eq('id', id);
+
+          if (upErr) {
+            showAlert('Update failed: ' + upErr.message, 'err');
+            return;
+          }
+
+          showAlert(`Feedback marked as ${status}.`, 'ok');
+          await Promise.all([loadAdminFeedbacks(), loadApprovedFeedbacks()]);
+        });
+      });
+    }
+
+    // 4. Admin: Add Student
+    document.getElementById('studentForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!isCurrentUserAdmin) {
+        showAlert('Only admins can add students.', 'err');
+        return;
+      }
+
+      const payload = {
+        full_name: document.getElementById('stName').value.trim(),
+        roll_number: document.getElementById('stRoll').value.trim(),
+        class_or_batch: document.getElementById('stClass').value.trim(),
+        email: document.getElementById('stEmail').value.trim() || null,
+        phone: document.getElementById('stPhone').value.trim() || null,
+        created_by: currentUser.id,
+      };
+
+      const { error } = await supabase.from('students').insert([payload]);
+      if (error) {
+        showAlert('Student save error: ' + error.message, 'err');
+        return;
+      }
+
+      e.target.reset();
+      showAlert('Student saved in Supabase and visible to all admins!', 'ok');
+      await loadStudents();
+    });
+
+    // 5. Admin: Load All Students
+    async function loadStudents() {
+      const wrapper = document.getElementById('studentsTableWrapper');
+      const { data, error } = await supabase
+        .from('students')
+        .select('*')
+        .order('created_at', { ascending: false });
+
+      if (error) {
+        wrapper.innerHTML = `<p style="color:#dc2626;">Error loading students: ${escapeHtml(error.message)}</p>`;
+        return;
+      }
+
+      if (!data || data.length === 0) {
+        wrapper.innerHTML = '<p>Abhi koi student add nahi hua hai.</p>';
+        return;
+      }
+
+      wrapper.innerHTML = `
+        <table>
+          <thead>
+            <tr>
+              <th>Roll No</th>
+              <th>Name</th>
+              <th>Class / Batch</th>
+              <th>Email</th>
+              <th>Phone</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${data.map((st) => `
+              <tr>
+                <td>${escapeHtml(st.roll_number)}</td>
+                <td>${escapeHtml(st.full_name)}</td>
+                <td>${escapeHtml(st.class_or_batch)}</td>
+                <td>${escapeHtml(st.email || '-')}</td>
+                <td>${escapeHtml(st.phone || '-')}</td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
       `;
     }
 
-    function renderStudentsTableBody() {
-      const wrapper = document.getElementById('students-table-wrapper');
-      if (!wrapper) return;
-      const rows = getFilteredStudents();
-      if (rows.length === 0) {
-        wrapper.innerHTML = `
-          <div class="p-14 text-center text-zinc-400">
-            <i data-lucide="users" class="w-10 h-10 mx-auto mb-3 opacity-40"></i>
-            <p class="font-semibold text-white">No student records found.</p>
-            <p class="text-sm mt-1">New registrations will appear here automatically.</p>
-          </div>
-        `;
-      } else {
-        wrapper.innerHTML = `
-          <div class="overflow-x-auto">
-            <table class="w-full text-left text-sm">
-              <thead class="bg-white/[0.04] text-xs uppercase tracking-wider text-zinc-400 border-b border-white/10">
-                <tr>
-                  <th class="px-5 py-3.5">Booking ID</th>
-                  <th class="px-5 py-3.5">Student</th>
-                  <th class="px-5 py-3.5">Phone</th>
-                  <th class="px-5 py-3.5">Status</th>
-                  <th class="px-5 py-3.5">Received</th>
-                  <th class="px-5 py-3.5">Remaining</th>
-                  <th class="px-5 py-3.5 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody class="divide-y divide-white/5">
-                ${rows
-                  .map(
-                    (s) => `
-                  <tr class="hover:bg-white/[0.03] transition-colors">
-                    <td class="px-5 py-4 font-mono text-xs text-violet-300">${escapeHtml(s.bookingId)}</td>
-                    <td class="px-5 py-4">
-                      <div class="font-semibold text-white">${escapeHtml(s.fullName)}</div>
-                      <div class="text-xs text-zinc-500">${escapeHtml(s.college || '—')}</div>
-                    </td>
-                    <td class="px-5 py-4 text-zinc-300">${escapeHtml(s.phone)}</td>
-                    <td class="px-5 py-4">
-                      <span class="inline-flex px-2.5 py-1 rounded-full text-xs font-semibold ${getStatusBadgeClasses(s.paymentStatus)}">${s.paymentStatus}</span>
-                    </td>
-                    <td class="px-5 py-4 text-emerald-400 font-medium">${formatCurrency(s.amountReceived)}</td>
-                    <td class="px-5 py-4 text-rose-400 font-medium">${formatCurrency(s.remainingBalance)}</td>
-                    <td class="px-5 py-4">
-                      <div class="flex items-center justify-end gap-1.5">
-                        <button onclick="openViewStudentModal('${s.id}')" class="p-2 rounded-lg hover:bg-white/10 text-zinc-400 hover:text-white" title="View"><i data-lucide="eye" class="w-4 h-4"></i></button>
-                        <button onclick="openPaymentModal('${s.id}')" class="p-2 rounded-lg hover:bg-emerald-500/20 text-zinc-400 hover:text-emerald-400" title="Update Payment"><i data-lucide="credit-card" class="w-4 h-4"></i></button>
-                        <button onclick="openDeleteStudentModal('${s.id}')" class="p-2 rounded-lg hover:bg-rose-500/20 text-zinc-400 hover:text-rose-400" title="Delete"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
-                      </div>
-                    </td>
-                  </tr>`
-                  )
-                  .join('')}
-              </tbody>
-            </table>
-          </div>
-        `;
-      }
-      refreshIcons();
-    }
+    // Login & Logout
+    document.getElementById('loginForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const email = document.getElementById('loginEmail').value.trim();
+      const password = document.getElementById('loginPassword').value;
 
-    function renderModal() {
-      const root = document.getElementById('modal-root');
-      if (!state.modal) {
-        root.innerHTML = '';
+      const { error } = await supabase.auth.signInWithPassword({ email, password });
+      if (error) {
+        showAlert('Login failed: ' + error.message, 'err');
         return;
       }
 
-      if (state.modal === 'register') {
-        const s = state.registrationSuccess;
-        root.innerHTML = `
-          <div class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-            <div class="w-full max-w-md p-6 sm:p-8 rounded-3xl bg-[#0B0B14] border border-white/15 shadow-2xl animate-fade-in">
-              <div class="flex items-center justify-between mb-5">
-                <h3 class="text-xl font-extrabold text-white">${s ? 'Spot Reserved!' : `Register for ${escapeHtml(state.siteConfig.brandName)}`}</h3>
-                <button onclick="closeModal()" class="text-zinc-400 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
-              </div>
-              ${
-                s
-                  ? `<div class="text-center space-y-4">
-                      <div class="w-16 h-16 mx-auto rounded-full bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center">
-                        <i data-lucide="check-circle-2" class="w-8 h-8 text-emerald-400"></i>
-                      </div>
-                      <p class="text-sm text-zinc-300">Save your Booking ID below. Our team will verify your payment shortly.</p>
-                      <div class="p-4 rounded-2xl bg-black/50 border border-violet-500/40 flex items-center justify-between">
-                        <span class="font-mono text-xl font-bold text-violet-300 tracking-wider">${s.bookingId}</span>
-                        <button onclick="copyTextToClipboard('${s.bookingId}', () => showToast('Booking ID copied!', 'success'))" class="p-2 rounded-lg bg-white/10 hover:bg-white/20 text-white">
-                          <i data-lucide="copy" class="w-4 h-4"></i>
-                        </button>
-                      </div>
-                      <button onclick="closeModal()" class="w-full py-3 rounded-xl bg-violet-600 hover:bg-violet-500 text-white font-bold">Done</button>
-                    </div>`
-                  : `<form onsubmit="handleRegisterSubmit(event)" class="space-y-4">
-                      <div id="reg-error" class="hidden p-3 rounded-xl bg-rose-500/15 border border-rose-500/30 text-xs text-rose-300"></div>
-                      <input id="reg-name" type="text" required placeholder="Full Name *" class="w-full px-4 py-3 rounded-xl bg-black/40 border border-white/10 text-white placeholder-zinc-500 focus:outline-none focus:border-violet-500" />
-                      <input id="reg-phone" type="tel" required placeholder="Phone Number (10 digits) *" class="w-full px-4 py-3 rounded-xl bg-black/40 border border-white/10 text-white placeholder-zinc-500 focus:outline-none focus:border-violet-500" />
-                      <input id="reg-college" type="text" placeholder="College / Organization" class="w-full px-4 py-3 rounded-xl bg-black/40 border border-white/10 text-white placeholder-zinc-500 focus:outline-none focus:border-violet-500" />
-                      <input id="reg-email" type="email" placeholder="Email Address (optional)" class="w-full px-4 py-3 rounded-xl bg-black/40 border border-white/10 text-white placeholder-zinc-500 focus:outline-none focus:border-violet-500" />
-                      <button type="submit" class="w-full py-3.5 rounded-xl bg-gradient-to-r from-violet-600 to-blue-600 hover:from-violet-500 hover:to-blue-500 text-white font-bold">Generate Booking ID</button>
-                    </form>`
-              }
-            </div>
-          </div>
-        `;
-      } else if (state.modal === 'payment' && state.selectedStudent) {
-        const s = state.selectedStudent;
-        root.innerHTML = `
-          <div class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-            <form onsubmit="handlePaymentSave(event)" class="w-full max-w-md p-6 rounded-3xl bg-[#0B0B14] border border-white/15 shadow-2xl space-y-4 animate-fade-in">
-              <div class="flex items-center justify-between">
-                <h3 class="text-lg font-bold text-white">Update Payment — ${escapeHtml(s.fullName)}</h3>
-                <button type="button" onclick="closeModal()" class="text-zinc-400 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
-              </div>
-              <div class="grid grid-cols-2 gap-3">
-                <div>
-                  <label class="text-xs text-zinc-400">Total Fee (₹)</label>
-                  <input id="pay-total-fee" type="number" min="0" value="${s.totalFee || 0}" oninput="updatePaymentRemainingPreview()" class="w-full mt-1 px-3 py-2 rounded-xl bg-black/40 border border-white/10 text-white" />
-                </div>
-                <div>
-                  <label class="text-xs text-zinc-400">Token Amount (₹)</label>
-                  <input id="pay-token" type="number" min="0" value="${s.tokenAmount || 0}" class="w-full mt-1 px-3 py-2 rounded-xl bg-black/40 border border-white/10 text-white" />
-                </div>
-                <div>
-                  <label class="text-xs text-zinc-400">Amount Received (₹)</label>
-                  <input id="pay-received" type="number" min="0" value="${s.amountReceived || 0}" oninput="updatePaymentRemainingPreview()" class="w-full mt-1 px-3 py-2 rounded-xl bg-black/40 border border-white/10 text-white" />
-                </div>
-                <div>
-                  <label class="text-xs text-zinc-400">Remaining</label>
-                  <div id="pay-remaining-preview" class="mt-1 px-3 py-2 rounded-xl bg-white/5 border border-white/10 text-rose-400 font-semibold">${formatCurrency(s.remainingBalance)}</div>
-                </div>
-              </div>
-              <div class="grid grid-cols-2 gap-3">
-                <div>
-                  <label class="text-xs text-zinc-400">Status</label>
-                  <select id="pay-status" class="w-full mt-1 px-3 py-2 rounded-xl bg-[#0B0B14] border border-white/10 text-white">
-                    <option ${s.paymentStatus === 'Pending' ? 'selected' : ''}>Pending</option>
-                    <option ${s.paymentStatus === 'Token Paid' ? 'selected' : ''}>Token Paid</option>
-                    <option ${s.paymentStatus === 'Partially Paid' ? 'selected' : ''}>Partially Paid</option>
-                    <option ${s.paymentStatus === 'Fully Paid' ? 'selected' : ''}>Fully Paid</option>
-                  </select>
-                </div>
-                <div>
-                  <label class="text-xs text-zinc-400">Method</label>
-                  <select id="pay-method" class="w-full mt-1 px-3 py-2 rounded-xl bg-[#0B0B14] border border-white/10 text-white">
-                    <option ${s.paymentMethod === 'UPI' ? 'selected' : ''}>UPI</option>
-                    <option ${s.paymentMethod === 'Cash' ? 'selected' : ''}>Cash</option>
-                    <option ${s.paymentMethod === 'Bank Transfer' ? 'selected' : ''}>Bank Transfer</option>
-                  </select>
-                </div>
-              </div>
-              <div class="grid grid-cols-2 gap-3">
-                <input id="pay-txid" type="text" placeholder="Transaction ID" value="${escapeHtml(s.transactionId || '')}" class="px-3 py-2 rounded-xl bg-black/40 border border-white/10 text-white text-sm" />
-                <input id="pay-date" type="date" value="${s.paymentDate || new Date().toISOString().slice(0, 10)}" class="px-3 py-2 rounded-xl bg-black/40 border border-white/10 text-white text-sm" />
-              </div>
-              <button type="submit" class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold">Save Payment</button>
-            </form>
-          </div>
-        `;
-      } else if (state.modal === 'view-student' && state.selectedStudent) {
-        const s = state.selectedStudent;
-        const rows = [
-          ['Booking ID', s.bookingId], ['Full Name', s.fullName], ['Phone', s.phone],
-          ['College', s.college || '—'], ['Email', s.email || '—'], ['Status', s.paymentStatus],
-          ['Total Fee', formatCurrency(s.totalFee)], ['Amount Received', formatCurrency(s.amountReceived)],
-          ['Remaining Balance', formatCurrency(s.remainingBalance)], ['Method', s.paymentMethod || '—'],
-          ['Transaction ID', s.transactionId || '—'],
-        ];
-        root.innerHTML = `
-          <div class="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-            <div class="w-full max-w-md p-6 rounded-3xl bg-[#0B0B14] border border-white/15 shadow-2xl animate-fade-in">
-              <div class="flex items-center justify-between mb-4">
-                <h3 class="text-lg font-bold text-white">Student Details</h3>
-                <button onclick="closeModal()" class="text-zinc-400 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
-              </div>
-              <div class="space-y-2.5 text-sm">
-                ${rows.map(([k, v]) => `
-                  <div class="flex justify-between gap-4 py-1.5 border-b border-white/5 last:border-0">
-                    <span class="text-zinc-500">${k}</span>
-                    <span class="text-white font-medium text-right">${escapeHtml(v)}</span>
-                  </div>`).join('')}
-              </div>
-            </div>
-          </div>
-        `;
-      } else if (state.modal === 'delete-student' && state.selectedStudent) {
-        root.innerHTML = `
-          <div class="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-            <div class="w-full max-w-sm p-6 rounded-3xl bg-[#0B0B14] border border-white/15 shadow-2xl animate-fade-in">
-              <h3 class="text-lg font-bold text-white mb-2">Delete Student?</h3>
-              <p class="text-sm text-zinc-400 mb-6">Remove ${escapeHtml(state.selectedStudent.fullName)} (${escapeHtml(state.selectedStudent.bookingId)})? This cannot be undone.</p>
-              <div class="flex gap-3 justify-end">
-                <button onclick="closeModal()" class="px-4 py-2 rounded-xl bg-white/5 text-sm text-zinc-300 hover:bg-white/10">Cancel</button>
-                <button onclick="confirmDeleteStudent()" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-sm font-semibold text-white">Delete</button>
-              </div>
-            </div>
-          </div>
-        `;
-      } else if (state.modal === 'delete-photo' && state.selectedPhoto) {
-        root.innerHTML = `
-          <div class="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-            <div class="w-full max-w-sm p-6 rounded-3xl bg-[#0B0B14] border border-white/15 shadow-2xl animate-fade-in">
-              <h3 class="text-lg font-bold text-white mb-2">Delete Photo?</h3>
-              <p class="text-sm text-zinc-400 mb-6">Remove "${escapeHtml(state.selectedPhoto.caption)}" from the public gallery?</p>
-              <div class="flex gap-3 justify-end">
-                <button onclick="closeModal()" class="px-4 py-2 rounded-xl bg-white/5 text-sm text-zinc-300 hover:bg-white/10">Cancel</button>
-                <button onclick="confirmDeletePhoto()" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-sm font-semibold text-white">Delete</button>
-              </div>
-            </div>
-          </div>
-        `;
-      } else if (state.modal === 'lightbox' && state.selectedPhoto) {
-        root.innerHTML = `
-          <div onclick="closeModal()" class="fixed inset-0 z-50 bg-black/90 backdrop-blur-md flex items-center justify-center p-4">
-            <button onclick="closeModal()" class="absolute top-6 right-6 p-2 rounded-full bg-white/10 text-white hover:bg-white/20">
-              <i data-lucide="x" class="w-6 h-6"></i>
-            </button>
-            <div onclick="event.stopPropagation()" class="max-w-4xl w-full text-center animate-fade-in">
-              <img src="${escapeHtml(state.selectedPhoto.url)}" alt="${escapeHtml(state.selectedPhoto.caption)}" class="max-h-[80vh] mx-auto rounded-2xl border border-white/10" />
-              <p class="mt-4 text-white font-semibold">${escapeHtml(state.selectedPhoto.caption)}</p>
-              <p class="text-xs text-violet-300 uppercase tracking-wider mt-1">${escapeHtml(state.selectedPhoto.eventName)}</p>
-            </div>
-          </div>
-        `;
-      }
-      refreshIcons();
-    }
-
-    function renderApp() {
-      const root = document.getElementById('app-root');
-      if (state.activeView === 'home') {
-        root.innerHTML = renderHomeView();
-        startCountdown();
-      } else if (state.activeView === 'admin-login') {
-        if (countdownInterval) clearInterval(countdownInterval);
-        root.innerHTML = renderAdminLoginView();
-      } else if (state.activeView === 'admin-dashboard' && state.isAdminAuth) {
-        if (countdownInterval) clearInterval(countdownInterval);
-        root.innerHTML = renderAdminDashboardView();
-        if (state.adminTab === 'overview') renderStudentsTableBody();
-      }
-      refreshIcons();
-    }
-
-    function render() {
-      renderHeader();
-      renderApp();
-      renderModal();
-    }
-
-    window.addEventListener('DOMContentLoaded', async () => {
-      render();
-      if (!supabaseClient) {
-        console.error('Supabase SDK failed to load. Public website is shown, but admin login and cloud sync need internet access.');
-        return;
-      }
-      await loadGlobalDataFromSupabase();
-      subscribeRealtime();
-      try {
-        const { data: { user } } = await supabaseClient.auth.getUser();
-        if (user) {
-          const { data: profile, error } = await supabaseClient.from('admin_profiles').select('role').eq('id', user.id).maybeSingle();
-          if (!error && profile && ['admin', 'superadmin'].includes(profile.role)) {
-            state.isAdminAuth = true;
-            state.adminEmail = user.email || '';
-            state.activeView = 'admin-dashboard';
-            await loadGlobalDataFromSupabase();
-            render();
-          } else {
-            if (supabaseClient) await supabaseClient.auth.signOut();
-          }
-        }
-      } catch (error) {
-        console.error('Could not restore admin session:', error);
-      }
+      showAlert('Logged in successfully!', 'ok');
+      await refreshAuthAndUI();
     });
+
+    document.getElementById('logoutBtn').addEventListener('click', async () => {
+      await supabase.auth.signOut();
+      showAlert('Logged out.', 'ok');
+      await refreshAuthAndUI();
+    });
+
+    supabase.auth.onAuthStateChange(() => {
+      refreshAuthAndUI();
+    });
+
+    // Initial load
+    refreshAuthAndUI();
   </script>
 </body>
 </html>
