@@ -149,6 +149,10 @@
       feedbackSubLabel: 'Student Voices',
       feedbackTitle: 'Approved Feedback',
       footerText: 'Skyline Vault Rooftop, Bhopal',
+      googleDriveFolderUrl: '',
+      googleDriveLinkLabel: 'Open Google Drive Photos Folder',
+      googleDriveUploadEndpoint: '',
+      googleDriveUploadApiKey: '',
     };
 
     const STORAGE_KEYS = {
@@ -244,6 +248,9 @@ CREATE POLICY "Public read site_config" ON public.site_config FOR SELECT USING (
 
 DROP POLICY IF EXISTS "Public read gallery" ON public.gallery;
 CREATE POLICY "Public read gallery" ON public.gallery FOR SELECT USING (true);
+
+DROP POLICY IF EXISTS "Public insert gallery" ON public.gallery;
+CREATE POLICY "Public insert gallery" ON public.gallery FOR INSERT TO anon, authenticated WITH CHECK (true);
 
 DROP POLICY IF EXISTS "Public read approved feedback" ON public.feedback;
 CREATE POLICY "Public read approved feedback" ON public.feedback FOR SELECT USING (status = 'Approved');
@@ -389,6 +396,7 @@ NOTIFY pgrst, 'reload schema';`;
           state.gallery = galRows.map((g) => ({
             id: g.id,
             url: g.url,
+            driveUrl: g.drive_url || '',
             caption: g.caption,
             eventName: g.event_name,
             createdAt: g.created_at,
@@ -796,6 +804,10 @@ NOTIFY pgrst, 'reload schema';`;
         feedbackSubLabel: document.getElementById('cfg-feedbackSubLabel').value.trim() || DEFAULT_SITE_CONFIG.feedbackSubLabel,
         feedbackTitle: document.getElementById('cfg-feedbackTitle').value.trim() || DEFAULT_SITE_CONFIG.feedbackTitle,
         footerText: document.getElementById('cfg-footerText').value.trim() || DEFAULT_SITE_CONFIG.footerText,
+        googleDriveFolderUrl: document.getElementById('cfg-googleDriveFolderUrl').value.trim(),
+        googleDriveLinkLabel: document.getElementById('cfg-googleDriveLinkLabel').value.trim() || DEFAULT_SITE_CONFIG.googleDriveLinkLabel,
+        googleDriveUploadEndpoint: document.getElementById('cfg-googleDriveUploadEndpoint').value.trim(),
+        googleDriveUploadApiKey: document.getElementById('cfg-googleDriveUploadApiKey').value.trim(),
       };
       state.siteConfig = updated;
       saveStorage(STORAGE_KEYS.siteConfig, updated);
@@ -990,31 +1002,178 @@ NOTIFY pgrst, 'reload schema';`;
       showToast('Feedback submitted! It will appear once approved by admin.', 'success');
     }
 
+    function fileToDataUrl(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function uploadFileToDriveEndpoint(file, caption, eventName) {
+      const endpoint = (state.siteConfig.googleDriveUploadEndpoint || '').trim();
+      if (!endpoint) return null;
+      const dataUrl = await fileToDataUrl(file);
+      const base64Data = String(dataUrl).split(',')[1] || '';
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          fileName: file.name,
+          mimeType: file.type || 'image/jpeg',
+          base64Data,
+          caption,
+          eventName,
+          apiKey: state.siteConfig.googleDriveUploadApiKey || '',
+        }),
+      });
+      if (!res.ok) throw new Error('Drive upload endpoint returned HTTP ' + res.status);
+      const json = await res.json();
+      return {
+        driveUrl: json.driveUrl || json.url || '',
+        displayUrl: json.displayUrl || json.thumbnailUrl || json.url || '',
+      };
+    }
+
+    async function handlePublicMediaUpload(e) {
+      e.preventDefault();
+      const fileInput = document.getElementById('pub-media-file');
+      const file = fileInput && fileInput.files && fileInput.files[0] ? fileInput.files[0] : null;
+      const captionBase = document.getElementById('pub-media-caption').value.trim();
+      const uploader = document.getElementById('pub-media-uploader').value.trim();
+      const btn = document.getElementById('pub-media-submit-btn');
+
+      if (!file || !captionBase) {
+        showToast('Please select a photo/video file and enter a caption.', 'error');
+        return;
+      }
+
+      const driveEndpoint = (state.siteConfig.googleDriveUploadEndpoint || '').trim();
+      if (!driveEndpoint) {
+        showToast('Google Drive Upload Endpoint set nahi hai. Admin -> Site & Password mein Apps Script Drive URL dalein.', 'error');
+        return;
+      }
+
+      const caption = uploader ? `${captionBase} — by ${uploader}` : captionBase;
+      const eventName = state.siteConfig.brandName || 'AFTER PARTY';
+      let driveUrl = state.siteConfig.googleDriveFolderUrl || '';
+      let url = '';
+
+      try {
+        if (btn) {
+          btn.disabled = true;
+          btn.textContent = 'Uploading to Drive...';
+        }
+
+        const driveRes = await uploadFileToDriveEndpoint(file, caption, eventName);
+        if (!driveRes || (!driveRes.driveUrl && !driveRes.displayUrl)) {
+          throw new Error('Google Drive endpoint ne valid file/Drive link return nahi kiya.');
+        }
+
+        driveUrl = driveRes.driveUrl || driveUrl;
+        url = driveRes.displayUrl || driveRes.driveUrl;
+
+        const newItem = {
+          id: 'drive-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7),
+          url,
+          driveUrl,
+          caption,
+          eventName,
+          createdAt: new Date().toISOString(),
+        };
+
+        if (supabaseClient) {
+          const payload = { url, caption, event_name: eventName };
+          if (driveUrl) payload.drive_url = driveUrl;
+          const { error } = await supabaseClient.from('gallery').insert(payload);
+          if (!error) {
+            await loadGlobalDataFromSupabase();
+            e.target.reset();
+            showToast('File seedha Google Drive pe save ho gayi! Drive link se sab dekh sakte hain.', 'success');
+            return;
+          }
+        }
+
+        state.gallery = [newItem, ...state.gallery];
+        saveStorage(STORAGE_KEYS.gallery, state.gallery);
+        e.target.reset();
+        render();
+        showToast('File seedha Google Drive pe save ho gayi! Drive link se sab dekh sakte hain.', 'success');
+      } catch (err) {
+        showToast('Google Drive upload fail: ' + (err.message || err), 'error');
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.innerHTML = '<i data-lucide="upload" class="w-4 h-4"></i> Upload &amp; Save';
+          refreshIcons();
+        }
+      }
+    }
+
     async function handleAddPhoto(e) {
       e.preventDefault();
-      const url = document.getElementById('gallery-url').value.trim();
+      const fileInput = document.getElementById('gallery-file');
+      const file = fileInput && fileInput.files && fileInput.files[0] ? fileInput.files[0] : null;
+      let url = document.getElementById('gallery-url').value.trim();
+      let driveUrl = document.getElementById('gallery-drive-url').value.trim() || state.siteConfig.googleDriveFolderUrl || '';
       const caption = document.getElementById('gallery-caption').value.trim();
       const eventName = document.getElementById('gallery-event').value.trim() || state.siteConfig.brandName;
-      if (!url || !caption) return;
+
+      if (!caption) return;
+      if (!file && !url) {
+        showToast('Please select a photo file or enter an Image URL.', 'error');
+        return;
+      }
 
       if (!supabaseClient) {
         showToast('Supabase connection unavailable.', 'error');
         return;
       }
 
-      const { error } = await supabaseClient
-        .from('gallery')
-        .insert({ url, caption, event_name: eventName });
+      try {
+        if (file) {
+          if (!(state.siteConfig.googleDriveUploadEndpoint || '').trim()) {
+            showToast('File upload ke liye Site & Password mein Google Drive Upload Endpoint zaroori hai.', 'error');
+            return;
+          }
+          const driveRes = await uploadFileToDriveEndpoint(file, caption, eventName);
+          if (!driveRes || (!driveRes.driveUrl && !driveRes.displayUrl)) {
+            throw new Error('Google Drive endpoint ne link return nahi kiya.');
+          }
+          if (driveRes.driveUrl) driveUrl = driveRes.driveUrl;
+          if (!url) url = driveRes.displayUrl || driveRes.driveUrl;
+        }
 
-      if (error) {
-        showToast('Could not save photo: ' + error.message, 'error');
-        return;
+        const insertPayload = { url, caption, event_name: eventName };
+        if (driveUrl) insertPayload.drive_url = driveUrl;
+
+        let { error } = await supabaseClient.from('gallery').insert(insertPayload);
+        if (error && String(error.message || '').toLowerCase().includes('drive_url')) {
+          const fallbackPayload = {
+            url,
+            caption: driveUrl ? `${caption} (${driveUrl})` : caption,
+            event_name: eventName,
+          };
+          const retry = await supabaseClient.from('gallery').insert(fallbackPayload);
+          error = retry.error;
+        }
+
+        if (error) {
+          showToast('Could not save photo: ' + error.message, 'error');
+          return;
+        }
+
+        e.target.reset();
+        document.getElementById('gallery-event').value = state.siteConfig.brandName;
+        if (state.siteConfig.googleDriveFolderUrl) {
+          document.getElementById('gallery-drive-url').value = state.siteConfig.googleDriveFolderUrl;
+        }
+        await loadGlobalDataFromSupabase();
+        showToast('Photo uploaded & saved to gallery!', 'success');
+      } catch (err) {
+        showToast('Upload error: ' + (err.message || err), 'error');
       }
-
-      e.target.reset();
-      document.getElementById('gallery-event').value = state.siteConfig.brandName;
-      await loadGlobalDataFromSupabase();
-      showToast('Photo added live to public gallery!', 'success');
     }
 
     async function confirmDeletePhoto() {
@@ -1336,28 +1495,74 @@ NOTIFY pgrst, 'reload schema';`;
 
           <!-- PHOTO GALLERY SECTION -->
           <section id="gallery" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20 border-t border-white/5">
-            <div class="flex flex-col sm:flex-row sm:items-end justify-between mb-10 gap-4">
+            <div class="flex flex-col lg:flex-row lg:items-end justify-between mb-8 gap-4">
               <div>
                 <div class="text-xs font-bold tracking-[0.25em] text-blue-400 uppercase mb-3">${escapeHtml(cfg.gallerySubLabel)}</div>
                 <h2 class="text-3xl sm:text-4xl font-extrabold text-white">${escapeHtml(cfg.galleryTitle)}</h2>
+                <p class="text-sm text-zinc-400 mt-1.5">Koi bhi apni photo ya video upload kar sakta hai — save hone ke baad sab Drive link se dekh sakte hain.</p>
               </div>
-              ${
-                state.gallery.length > 0
-                  ? `<div class="flex flex-wrap gap-2">
-                      ${galleryEvents
-                        .map(
-                          (ev) => `
-                        <button onclick="setGalleryFilter('${escapeHtml(ev)}')" class="px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all ${
-                            state.galleryFilter === ev
-                              ? 'bg-violet-600 text-white'
-                              : 'bg-white/5 text-zinc-400 hover:text-white border border-white/10'
-                          }">${escapeHtml(ev)}</button>`
-                        )
-                        .join('')}
-                    </div>`
-                  : ''
-              }
+              <div class="flex flex-wrap items-center gap-2.5">
+                ${
+                  cfg.googleDriveFolderUrl
+                    ? `<a href="${escapeHtml(cfg.googleDriveFolderUrl)}" target="_blank" rel="noopener noreferrer" class="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs sm:text-sm font-bold inline-flex items-center gap-2 shadow-[0_0_20px_rgba(37,99,235,0.35)] transition-all">
+                        <i data-lucide="hard-drive" class="w-4 h-4"></i> ${escapeHtml(cfg.googleDriveLinkLabel || 'Open Google Drive Folder')}
+                      </a>`
+                    : ''
+                }
+                ${
+                  state.gallery.length > 0
+                    ? `<div class="flex flex-wrap gap-2">
+                        ${galleryEvents
+                          .map(
+                            (ev) => `
+                          <button onclick="setGalleryFilter('${escapeHtml(ev)}')" class="px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all ${
+                              state.galleryFilter === ev
+                                ? 'bg-violet-600 text-white'
+                                : 'bg-white/5 text-zinc-400 hover:text-white border border-white/10'
+                            }">${escapeHtml(ev)}</button>`
+                          )
+                          .join('')}
+                      </div>`
+                    : ''
+                }
+              </div>
             </div>
+
+            <!-- PUBLIC PHOTO & VIDEO UPLOAD BOX (ANYONE CAN UPLOAD) -->
+            <form onsubmit="handlePublicMediaUpload(event)" class="mb-10 p-5 sm:p-6 rounded-3xl glass-card border border-violet-500/25 space-y-4">
+              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div>
+                  <h3 class="text-base font-bold text-white flex items-center gap-2">
+                    <i data-lucide="upload-cloud" class="w-5 h-5 text-violet-400"></i> Upload Photo or Video (Sabke Liye Open)
+                  </h3>
+                  <p class="text-xs text-zinc-400 mt-0.5">Jo bhi photo/video upload hogi, woh seedha Google Drive pe jayegi — aur Drive link se sab dekh payenge.</p>
+                </div>
+                ${
+                  cfg.googleDriveFolderUrl
+                    ? `<a href="${escapeHtml(cfg.googleDriveFolderUrl)}" target="_blank" rel="noopener noreferrer" class="text-xs font-semibold text-blue-300 hover:text-blue-200 inline-flex items-center gap-1">
+                        <i data-lucide="external-link" class="w-3.5 h-3.5"></i> Drive Folder Link
+                      </a>`
+                    : ''
+                }
+              </div>
+              <div class="grid grid-cols-1 md:grid-cols-4 gap-3 items-end">
+                <div>
+                  <label class="block text-xs font-semibold text-zinc-400 mb-1">Photo ya Video File *</label>
+                  <input id="pub-media-file" type="file" accept="image/*,video/*" required class="w-full px-3 py-2 rounded-xl bg-black/40 border border-white/10 text-zinc-300 text-xs file:mr-2 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-violet-600 file:text-white hover:file:bg-violet-500" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-zinc-400 mb-1">Caption / Naam *</label>
+                  <input id="pub-media-caption" type="text" required placeholder="e.g. Dance floor clip / Group photo" class="w-full px-4 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-sm placeholder-zinc-500 focus:outline-none focus:border-violet-500" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-zinc-400 mb-1">Uploaded By (Optional)</label>
+                  <input id="pub-media-uploader" type="text" placeholder="Aapka naam" class="w-full px-4 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-sm placeholder-zinc-500 focus:outline-none focus:border-violet-500" />
+                </div>
+                <button id="pub-media-submit-btn" type="submit" class="py-2.5 px-4 rounded-xl bg-gradient-to-r from-violet-600 to-blue-600 hover:from-violet-500 hover:to-blue-500 text-white font-bold text-sm flex items-center justify-center gap-2 transition-all">
+                  <i data-lucide="upload" class="w-4 h-4"></i> Upload &amp; Save
+                </button>
+              </div>
+            </form>
 
             ${
               state.gallery.length === 0
@@ -1373,7 +1578,11 @@ NOTIFY pgrst, 'reload schema';`;
                       .map(
                         (photo) => `
                       <div onclick="openLightbox('${photo.id}')" class="break-inside-avoid group relative rounded-3xl overflow-hidden bg-white/5 border border-white/10 cursor-pointer hover:border-violet-500/50 transition-all shadow-xl">
-                        <img src="${escapeHtml(photo.url)}" alt="${escapeHtml(photo.caption)}" onerror="this.src='https://placehold.co/600x400/181825/a78bfa?text=Image+Unavailable'" class="w-full h-auto object-cover transition-transform duration-500 group-hover:scale-105" />
+                        ${
+                          String(photo.url || '').startsWith('data:video/') || /\.(mp4|webm|mov|m4v)(\?|$)/i.test(String(photo.url || ''))
+                            ? `<video src="${escapeHtml(photo.url)}" class="w-full h-auto object-cover" muted playsinline preload="metadata"></video>`
+                            : `<img src="${escapeHtml(photo.url)}" alt="${escapeHtml(photo.caption)}" onerror="this.src='https://placehold.co/600x400/181825/a78bfa?text=Image+Unavailable'" class="w-full h-auto object-cover transition-transform duration-500 group-hover:scale-105" />`
+                        }
                         <div class="absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex flex-col justify-end p-5">
                           <span class="text-[11px] font-semibold text-violet-300 uppercase tracking-wider">${escapeHtml(photo.eventName)}</span>
                           <p class="text-white font-semibold text-base mt-1">${escapeHtml(photo.caption)}</p>
@@ -1382,6 +1591,25 @@ NOTIFY pgrst, 'reload schema';`;
                       )
                       .join('')}
                   </div>`
+            }
+
+            ${
+              cfg.googleDriveFolderUrl
+                ? `<div class="mt-10 p-5 sm:p-6 rounded-3xl glass-card border border-blue-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div class="flex items-center gap-3.5">
+                      <div class="w-11 h-11 rounded-2xl bg-blue-500/15 border border-blue-500/30 flex items-center justify-center shrink-0">
+                        <i data-lucide="hard-drive" class="w-5 h-5 text-blue-400"></i>
+                      </div>
+                      <div>
+                        <div class="text-sm font-bold text-white">Full Event Photos on Google Drive</div>
+                        <div class="text-xs text-zinc-400">Browse all uploaded event photos in the shared Google Drive folder.</div>
+                      </div>
+                    </div>
+                    <a href="${escapeHtml(cfg.googleDriveFolderUrl)}" target="_blank" rel="noopener noreferrer" class="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-sm font-semibold inline-flex items-center justify-center gap-2 shrink-0 transition-all">
+                      <i data-lucide="external-link" class="w-4 h-4"></i> ${escapeHtml(cfg.googleDriveLinkLabel || 'Open Google Drive Photos Folder')}
+                    </a>
+                  </div>`
+                : ''
             }
           </section>
 
@@ -1759,6 +1987,30 @@ NOTIFY pgrst, 'reload schema';`;
                 </div>
               </div>
 
+              <div class="p-5 rounded-2xl bg-blue-950/25 border border-blue-500/25 space-y-4">
+                <div class="flex items-center gap-2 text-sm font-bold text-blue-300">
+                  <i data-lucide="hard-drive" class="w-4 h-4"></i> Google Drive Photos Folder &amp; Upload Settings
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div>
+                    <label class="block text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-1.5">Google Drive Folder Link (Shown Below Gallery)</label>
+                    <input id="cfg-googleDriveFolderUrl" type="url" value="${escapeHtml(cfg.googleDriveFolderUrl || '')}" placeholder="https://drive.google.com/drive/folders/..." class="w-full px-4 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-sm focus:outline-none focus:border-blue-500" />
+                  </div>
+                  <div>
+                    <label class="block text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-1.5">Drive Link Button Label</label>
+                    <input id="cfg-googleDriveLinkLabel" type="text" value="${escapeHtml(cfg.googleDriveLinkLabel || 'Open Google Drive Photos Folder')}" class="w-full px-4 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-sm focus:outline-none focus:border-blue-500" />
+                  </div>
+                  <div>
+                    <label class="block text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-1.5">Apps Script / Drive Upload Endpoint (Optional)</label>
+                    <input id="cfg-googleDriveUploadEndpoint" type="url" value="${escapeHtml(cfg.googleDriveUploadEndpoint || '')}" placeholder="https://script.google.com/macros/s/.../exec" class="w-full px-4 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-sm focus:outline-none focus:border-blue-500" />
+                  </div>
+                  <div>
+                    <label class="block text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-1.5">Drive Endpoint Token / Key (Optional)</label>
+                    <input id="cfg-googleDriveUploadApiKey" type="text" value="${escapeHtml(cfg.googleDriveUploadApiKey || '')}" placeholder="Optional shared secret" class="w-full px-4 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-sm focus:outline-none focus:border-blue-500" />
+                  </div>
+                </div>
+              </div>
+
               <div class="flex flex-col sm:flex-row items-center justify-end gap-3 pt-4 border-t border-white/10">
                 <button type="button" onclick="handleResetSiteSettings()" class="w-full sm:w-auto px-5 py-3 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-zinc-300 text-sm font-semibold flex items-center justify-center gap-2">
                   <i data-lucide="rotate-ccw" class="w-4 h-4"></i> Reset to Default
@@ -1773,22 +2025,47 @@ NOTIFY pgrst, 'reload schema';`;
       } else if (state.adminTab === 'gallery') {
         tabContent = `
           <div class="space-y-6 animate-fade-in">
-            <form onsubmit="handleAddPhoto(event)" class="p-6 rounded-3xl glass-card grid grid-cols-1 md:grid-cols-5 gap-3 items-end">
-              <div class="md:col-span-2">
-                <label class="text-xs text-zinc-400">Image URL</label>
-                <input id="gallery-url" type="url" required placeholder="https://..." class="w-full mt-1 px-4 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-sm focus:outline-none focus:border-violet-500" />
+            <form onsubmit="handleAddPhoto(event)" class="p-6 rounded-3xl glass-card space-y-4">
+              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div>
+                  <h3 class="text-base font-bold text-white flex items-center gap-2">
+                    <i data-lucide="hard-drive" class="w-4 h-4 text-blue-400"></i> Upload Photo &amp; Save to Google Drive
+                  </h3>
+                  <p class="text-xs text-zinc-400 mt-0.5">Choose a photo file from your device (or paste an image URL) and add an optional Google Drive file/folder link.</p>
+                </div>
+                ${
+                  state.siteConfig.googleDriveFolderUrl
+                    ? `<a href="${escapeHtml(state.siteConfig.googleDriveFolderUrl)}" target="_blank" rel="noopener noreferrer" class="text-xs font-semibold text-blue-300 hover:text-blue-200 inline-flex items-center gap-1">
+                        <i data-lucide="external-link" class="w-3.5 h-3.5"></i> Drive Folder
+                      </a>`
+                    : ''
+                }
               </div>
-              <div>
-                <label class="text-xs text-zinc-400">Caption</label>
-                <input id="gallery-caption" type="text" required placeholder="Rooftop lights" class="w-full mt-1 px-4 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-sm focus:outline-none focus:border-violet-500" />
+              <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-3 items-end">
+                <div>
+                  <label class="text-xs text-zinc-400">Photo File (From Device)</label>
+                  <input id="gallery-file" type="file" accept="image/*" class="w-full mt-1 px-3 py-2 rounded-xl bg-black/40 border border-white/10 text-zinc-300 text-xs file:mr-2 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-violet-600 file:text-white hover:file:bg-violet-500" />
+                </div>
+                <div>
+                  <label class="text-xs text-zinc-400">Or Image URL</label>
+                  <input id="gallery-url" type="url" placeholder="https://..." class="w-full mt-1 px-4 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-sm focus:outline-none focus:border-violet-500" />
+                </div>
+                <div>
+                  <label class="text-xs text-zinc-400">Google Drive Link (Optional)</label>
+                  <input id="gallery-drive-url" type="url" value="${escapeHtml(state.siteConfig.googleDriveFolderUrl || '')}" placeholder="https://drive.google.com/..." class="w-full mt-1 px-4 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-sm focus:outline-none focus:border-blue-500" />
+                </div>
+                <div>
+                  <label class="text-xs text-zinc-400">Caption *</label>
+                  <input id="gallery-caption" type="text" required placeholder="Rooftop lights" class="w-full mt-1 px-4 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-sm focus:outline-none focus:border-violet-500" />
+                </div>
+                <button type="submit" class="py-2.5 px-4 rounded-xl bg-violet-600 hover:bg-violet-500 text-white font-semibold text-sm flex items-center justify-center gap-2">
+                  <i data-lucide="upload" class="w-4 h-4"></i> Upload &amp; Save
+                </button>
               </div>
-              <div>
+              <div class="max-w-xs">
                 <label class="text-xs text-zinc-400">Event Name</label>
-                <input id="gallery-event" type="text" value="${escapeHtml(state.siteConfig.brandName)}" class="w-full mt-1 px-4 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-sm focus:outline-none focus:border-violet-500" />
+                <input id="gallery-event" type="text" value="${escapeHtml(state.siteConfig.brandName)}" class="w-full mt-1 px-4 py-2 rounded-xl bg-black/40 border border-white/10 text-white text-sm focus:outline-none focus:border-violet-500" />
               </div>
-              <button type="submit" class="py-2.5 px-4 rounded-xl bg-violet-600 hover:bg-violet-500 text-white font-semibold text-sm flex items-center justify-center gap-2">
-                <i data-lucide="upload" class="w-4 h-4"></i> Add Photo
-              </button>
             </form>
             ${
               state.gallery.length === 0
@@ -2150,9 +2427,20 @@ NOTIFY pgrst, 'reload schema';`;
               <i data-lucide="x" class="w-6 h-6"></i>
             </button>
             <div onclick="event.stopPropagation()" class="max-w-4xl w-full text-center animate-fade-in">
-              <img src="${escapeHtml(state.selectedPhoto.url)}" alt="${escapeHtml(state.selectedPhoto.caption)}" class="max-h-[80vh] mx-auto rounded-2xl border border-white/10" />
+              ${
+                String(state.selectedPhoto.url || '').startsWith('data:video/') || /\.(mp4|webm|mov|m4v)(\?|$)/i.test(String(state.selectedPhoto.url || ''))
+                  ? `<video src="${escapeHtml(state.selectedPhoto.url)}" controls autoplay class="max-h-[80vh] mx-auto rounded-2xl border border-white/10"></video>`
+                  : `<img src="${escapeHtml(state.selectedPhoto.url)}" alt="${escapeHtml(state.selectedPhoto.caption)}" class="max-h-[80vh] mx-auto rounded-2xl border border-white/10" />`
+              }
               <p class="mt-4 text-white font-semibold">${escapeHtml(state.selectedPhoto.caption)}</p>
               <p class="text-xs text-violet-300 uppercase tracking-wider mt-1">${escapeHtml(state.selectedPhoto.eventName)}</p>
+              ${
+                (state.selectedPhoto.driveUrl || state.siteConfig.googleDriveFolderUrl)
+                  ? `<a href="${escapeHtml(state.selectedPhoto.driveUrl || state.siteConfig.googleDriveFolderUrl)}" target="_blank" rel="noopener noreferrer" class="mt-3 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold">
+                      <i data-lucide="hard-drive" class="w-3.5 h-3.5"></i> Open in Google Drive
+                    </a>`
+                  : ''
+              }
             </div>
           </div>
         `;
@@ -2212,3 +2500,4 @@ NOTIFY pgrst, 'reload schema';`;
   </script>
 </body>
 </html>
+
