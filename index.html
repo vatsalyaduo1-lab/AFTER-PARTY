@@ -280,6 +280,31 @@ GRANT SELECT ON public.registrations, public.site_config, public.gallery TO anon
 GRANT SELECT, INSERT ON public.feedback TO anon, authenticated;
 GRANT ALL ON public.registrations, public.site_config, public.gallery, public.feedback TO authenticated;
 
+-- Supabase Storage bucket for After Party photos/videos
+INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+VALUES ('after-party-media', 'after-party-media', true, 52428800,
+        ARRAY['image/jpeg','image/png','image/webp','image/gif','image/heic','video/mp4','video/webm','video/quicktime'])
+ON CONFLICT (id) DO UPDATE SET
+  public = EXCLUDED.public,
+  file_size_limit = EXCLUDED.file_size_limit,
+  allowed_mime_types = EXCLUDED.allowed_mime_types;
+
+DROP POLICY IF EXISTS "Public can view after party media" ON storage.objects;
+CREATE POLICY "Public can view after party media" ON storage.objects
+  FOR SELECT TO anon, authenticated USING (bucket_id = 'after-party-media');
+
+DROP POLICY IF EXISTS "Public can upload after party media" ON storage.objects;
+CREATE POLICY "Public can upload after party media" ON storage.objects
+  FOR INSERT TO anon, authenticated WITH CHECK (bucket_id = 'after-party-media');
+
+DROP POLICY IF EXISTS "Admins can delete after party media" ON storage.objects;
+CREATE POLICY "Admins can delete after party media" ON storage.objects
+  FOR DELETE TO authenticated USING (
+    bucket_id = 'after-party-media' AND EXISTS (
+      SELECT 1 FROM public.admin_profiles WHERE id = auth.uid()
+    )
+  );
+
 NOTIFY pgrst, 'reload schema';`;
 
     const SUPABASE_URL = 'https://drwbdaenxebstlueykpd.supabase.co';
@@ -1006,63 +1031,38 @@ NOTIFY pgrst, 'reload schema';`;
       showToast('Feedback submitted! It will appear once approved by admin.', 'success');
     }
 
-    function fileToDataUrl(file) {
-      return new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(reader.result);
-        reader.onerror = reject;
-        reader.readAsDataURL(file);
-      });
-    }
+    // Upload media directly to Supabase Storage (no Google Apps Script/CORS dependency).
+    const MEDIA_BUCKET = 'after-party-media';
+    const MAX_MEDIA_BYTES = 50 * 1024 * 1024;
 
-    const DRIVE_APPS_SCRIPT_CODE = `const TARGET_FOLDER_ID = '135oTqt1H8g6SnaB_Rl0fPL6bGt5DmuLj';
+    async function uploadMediaToSupabase(file) {
+      if (!supabaseClient) throw new Error('Supabase SDK load nahi hua. Page refresh karke dobara try karo.');
+      if (!file) throw new Error('Pehle file select karo.');
+      if (file.size > MAX_MEDIA_BYTES) throw new Error('File 50 MB se chhoti honi chahiye.');
+      const allowed = /^(image\/(jpeg|png|webp|gif|heic)|video\/(mp4|webm|quicktime))$/i;
+      if (!allowed.test(file.type || '')) throw new Error('Sirf JPG, PNG, WEBP, GIF, HEIC, MP4, WEBM ya MOV files allowed hain.');
 
-function doPost(e) {
-  try {
-    const data = JSON.parse(e.postData.contents || '{}');
-    const folder = DriveApp.getFolderById(data.folderId || TARGET_FOLDER_ID);
-    const bytes = Utilities.base64Decode(data.base64Data || '');
-    const blob = Utilities.newBlob(bytes, data.mimeType || 'application/octet-stream', data.fileName || ('upload_' + Date.now()));
-    const file = folder.createFile(blob);
-    file.setDescription((data.caption || '') + (data.eventName ? ' | ' + data.eventName : ''));
-    file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
-    const fileId = file.getId();
-    const driveUrl = file.getUrl();
-    const displayUrl = 'https://drive.google.com/thumbnail?id=' + fileId + '&sz=w1200';
-    return ContentService
-      .createTextOutput(JSON.stringify({ ok: true, fileId: fileId, driveUrl: driveUrl, displayUrl: displayUrl }))
-      .setMimeType(ContentService.MimeType.JSON);
-  } catch (err) {
-    return ContentService
-      .createTextOutput(JSON.stringify({ ok: false, error: err.message }))
-      .setMimeType(ContentService.MimeType.JSON);
-  }
-}`;
-
-    async function uploadFileToDriveEndpoint(file, caption, eventName) {
-      const endpoint = (state.siteConfig.googleDriveUploadEndpoint || '').trim();
-      if (!endpoint) return null;
-      const dataUrl = await fileToDataUrl(file);
-      const base64Data = String(dataUrl).split(',')[1] || '';
-      const res = await fetch(endpoint, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          fileName: file.name,
-          mimeType: file.type || 'image/jpeg',
-          base64Data,
-          caption,
-          eventName,
-          folderId: state.siteConfig.googleDriveFolderId || '135oTqt1H8g6SnaB_Rl0fPL6bGt5DmuLj',
-          apiKey: state.siteConfig.googleDriveUploadApiKey || '',
-        }),
-      });
-      if (!res.ok) throw new Error('Drive upload endpoint returned HTTP ' + res.status);
-      const json = await res.json();
-      return {
-        driveUrl: json.driveUrl || json.url || '',
-        displayUrl: json.displayUrl || json.thumbnailUrl || json.url || '',
-      };
+      const cleanName = (file.name || 'upload').normalize('NFKD').replace(/[^a-zA-Z0-9._-]/g, '-').slice(-100);
+      const objectPath = `${new Date().toISOString().slice(0,10)}/${crypto.randomUUID()}-${cleanName}`;
+      const { data, error } = await supabaseClient.storage
+        .from(MEDIA_BUCKET)
+        .upload(objectPath, file, {
+          cacheControl: '3600',
+          contentType: file.type,
+          upsert: false,
+        });
+      if (error) {
+        if (/bucket.*not found/i.test(error.message || '')) {
+          throw new Error("Supabase Storage bucket 'after-party-media' nahi mila. Admin SQL setup run karo.");
+        }
+        if (/row-level security|policy/i.test(error.message || '')) {
+          throw new Error('Storage permission block ho rahi hai. Supabase SQL Editor mein updated Storage policies run karo.');
+        }
+        throw new Error(error.message || 'Supabase Storage upload failed.');
+      }
+      const { data: publicData } = supabaseClient.storage.from(MEDIA_BUCKET).getPublicUrl(data.path);
+      if (!publicData || !publicData.publicUrl) throw new Error('Upload ho gaya, lekin public image URL nahi mila.');
+      return { path: data.path, publicUrl: publicData.publicUrl };
     }
 
     async function handlePublicMediaUpload(e) {
@@ -1072,71 +1072,33 @@ function doPost(e) {
       const captionBase = document.getElementById('pub-media-caption').value.trim();
       const uploader = document.getElementById('pub-media-uploader').value.trim();
       const btn = document.getElementById('pub-media-submit-btn');
-
       if (!file || !captionBase) {
         showToast('Please select a photo/video file and enter a caption.', 'error');
         return;
       }
-
-      const driveEndpoint = (state.siteConfig.googleDriveUploadEndpoint || '').trim();
-      if (!driveEndpoint) {
-        showToast('Google Drive Upload Endpoint set nahi hai. Admin -> Site & Password mein Apps Script Drive URL dalein.', 'error');
-        return;
-      }
-
       const caption = uploader ? `${captionBase} — by ${uploader}` : captionBase;
       const eventName = state.siteConfig.brandName || 'AFTER PARTY';
-      let driveUrl = state.siteConfig.googleDriveFolderUrl || '';
-      let url = '';
-
       try {
-        if (btn) {
-          btn.disabled = true;
-          btn.textContent = 'Uploading to Drive...';
-        }
-
-        const driveRes = await uploadFileToDriveEndpoint(file, caption, eventName);
-        if (!driveRes || (!driveRes.driveUrl && !driveRes.displayUrl)) {
-          throw new Error('Google Drive endpoint ne valid file/Drive link return nahi kiya.');
-        }
-
-        driveUrl = driveRes.driveUrl || driveUrl;
-        url = driveRes.displayUrl || driveRes.driveUrl;
-
-        const newItem = {
-          id: 'drive-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7),
-          url,
-          driveUrl,
+        if (btn) { btn.disabled = true; btn.textContent = 'Uploading to Supabase...'; }
+        const uploaded = await uploadMediaToSupabase(file);
+        const { error } = await supabaseClient.from('gallery').insert({
+          url: uploaded.publicUrl,
           caption,
-          eventName,
-          createdAt: new Date().toISOString(),
-        };
-
-        if (supabaseClient) {
-          const payload = { url, caption, event_name: eventName };
-          if (driveUrl) payload.drive_url = driveUrl;
-          const { error } = await supabaseClient.from('gallery').insert(payload);
-          if (!error) {
-            await loadGlobalDataFromSupabase();
-            e.target.reset();
-            showToast('File seedha Google Drive pe save ho gayi! Drive link se sab dekh sakte hain.', 'success');
-            return;
-          }
+          event_name: eventName,
+        });
+        if (error) {
+          await supabaseClient.storage.from(MEDIA_BUCKET).remove([uploaded.path]);
+          throw new Error('File upload ho gayi, lekin gallery record save nahi hua: ' + error.message);
         }
-
-        state.gallery = [newItem, ...state.gallery];
-        saveStorage(STORAGE_KEYS.gallery, state.gallery);
         e.target.reset();
+        await loadGlobalDataFromSupabase();
         render();
-        showToast('File seedha Google Drive pe save ho gayi! Drive link se sab dekh sakte hain.', 'success');
+        showToast('Photo/video Supabase par upload ho gayi!', 'success');
       } catch (err) {
-        showToast('Google Drive upload fail: ' + (err.message || err), 'error');
+        console.error('Public media upload error:', err);
+        showToast('Upload failed: ' + (err.message || err), 'error');
       } finally {
-        if (btn) {
-          btn.disabled = false;
-          btn.innerHTML = '<i data-lucide="upload" class="w-4 h-4"></i> Upload &amp; Save';
-          refreshIcons();
-        }
+        if (btn) { btn.disabled = false; btn.innerHTML = '<i data-lucide="upload" class="w-4 h-4"></i> Upload &amp; Save'; refreshIcons(); }
       }
     }
 
@@ -1145,63 +1107,33 @@ function doPost(e) {
       const fileInput = document.getElementById('gallery-file');
       const file = fileInput && fileInput.files && fileInput.files[0] ? fileInput.files[0] : null;
       let url = document.getElementById('gallery-url').value.trim();
-      let driveUrl = document.getElementById('gallery-drive-url').value.trim() || state.siteConfig.googleDriveFolderUrl || '';
       const caption = document.getElementById('gallery-caption').value.trim();
       const eventName = document.getElementById('gallery-event').value.trim() || state.siteConfig.brandName;
-
+      const btn = e.submitter || e.target.querySelector('button[type="submit"]');
       if (!caption) return;
       if (!file && !url) {
         showToast('Please select a photo file or enter an Image URL.', 'error');
         return;
       }
-
-      if (!supabaseClient) {
-        showToast('Supabase connection unavailable.', 'error');
-        return;
-      }
-
+      if (!supabaseClient) { showToast('Supabase connection unavailable.', 'error'); return; }
       try {
+        if (btn) { btn.disabled = true; btn.textContent = 'Uploading...'; }
         if (file) {
-          if (!(state.siteConfig.googleDriveUploadEndpoint || '').trim()) {
-            showToast('File upload ke liye Site & Password mein Google Drive Upload Endpoint zaroori hai.', 'error');
-            return;
-          }
-          const driveRes = await uploadFileToDriveEndpoint(file, caption, eventName);
-          if (!driveRes || (!driveRes.driveUrl && !driveRes.displayUrl)) {
-            throw new Error('Google Drive endpoint ne link return nahi kiya.');
-          }
-          if (driveRes.driveUrl) driveUrl = driveRes.driveUrl;
-          if (!url) url = driveRes.displayUrl || driveRes.driveUrl;
+          const uploaded = await uploadMediaToSupabase(file);
+          url = uploaded.publicUrl;
         }
-
-        const insertPayload = { url, caption, event_name: eventName };
-        if (driveUrl) insertPayload.drive_url = driveUrl;
-
-        let { error } = await supabaseClient.from('gallery').insert(insertPayload);
-        if (error && String(error.message || '').toLowerCase().includes('drive_url')) {
-          const fallbackPayload = {
-            url,
-            caption: driveUrl ? `${caption} (${driveUrl})` : caption,
-            event_name: eventName,
-          };
-          const retry = await supabaseClient.from('gallery').insert(fallbackPayload);
-          error = retry.error;
-        }
-
-        if (error) {
-          showToast('Could not save photo: ' + error.message, 'error');
-          return;
-        }
-
+        const { error } = await supabaseClient.from('gallery').insert({ url, caption, event_name: eventName });
+        if (error) throw new Error('Gallery record save nahi hua: ' + error.message);
         e.target.reset();
         document.getElementById('gallery-event').value = state.siteConfig.brandName;
-        if (state.siteConfig.googleDriveFolderUrl) {
-          document.getElementById('gallery-drive-url').value = state.siteConfig.googleDriveFolderUrl;
-        }
         await loadGlobalDataFromSupabase();
-        showToast('Photo uploaded & saved to gallery!', 'success');
+        render();
+        showToast('Photo Supabase Storage aur gallery mein save ho gayi!', 'success');
       } catch (err) {
+        console.error('Admin gallery upload error:', err);
         showToast('Upload error: ' + (err.message || err), 'error');
+      } finally {
+        if (btn) { btn.disabled = false; btn.innerHTML = '<i data-lucide="upload" class="w-4 h-4"></i> Upload &amp; Save'; refreshIcons(); }
       }
     }
 
@@ -1564,7 +1496,7 @@ function doPost(e) {
                   <h3 class="text-base font-bold text-white flex items-center gap-2">
                     <i data-lucide="upload-cloud" class="w-5 h-5 text-violet-400"></i> Upload Photo or Video (Sabke Liye Open)
                   </h3>
-                  <p class="text-xs text-zinc-400 mt-0.5">Jo bhi photo/video upload hogi, woh seedha Google Drive pe jayegi — aur Drive link se sab dekh payenge.</p>
+                  <p class="text-xs text-zinc-400 mt-0.5">Photos/videos seedha Supabase Storage mein upload hongi aur gallery mein sabko dikhengi.</p>
                 </div>
                 ${
                   cfg.googleDriveFolderUrl
@@ -2067,9 +1999,9 @@ function doPost(e) {
               <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <div>
                   <h3 class="text-base font-bold text-white flex items-center gap-2">
-                    <i data-lucide="hard-drive" class="w-4 h-4 text-blue-400"></i> Upload Photo &amp; Save to Google Drive
+                    <i data-lucide="hard-drive" class="w-4 h-4 text-blue-400"></i> Upload Photo &amp; Save to Supabase
                   </h3>
-                  <p class="text-xs text-zinc-400 mt-0.5">Choose a photo file from your device (or paste an image URL) and add an optional Google Drive file/folder link.</p>
+                  <p class="text-xs text-zinc-400 mt-0.5">Choose a photo from your device or paste an image URL. Files are stored securely in Supabase Storage.</p>
                 </div>
                 ${
                   state.siteConfig.googleDriveFolderUrl
