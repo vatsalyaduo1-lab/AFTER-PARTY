@@ -349,7 +349,6 @@ GRANT ALL ON public.site_config, public.gallery, public.feedback, public.student
     async function loadGlobalDataFromSupabase() {
       if (!supabaseClient) return;
       try {
-        // 1. Site Config (Global across all devices)
         const { data: cfgRow, error: cfgErr } = await supabaseClient
           .from('site_config')
           .select('config')
@@ -360,7 +359,6 @@ GRANT ALL ON public.site_config, public.gallery, public.feedback, public.student
           saveStorage(STORAGE_KEYS.siteConfig, state.siteConfig);
         }
 
-        // 2. Gallery
         const { data: galRows, error: galErr } = await supabaseClient
           .from('gallery')
           .select('*')
@@ -376,7 +374,6 @@ GRANT ALL ON public.site_config, public.gallery, public.feedback, public.student
           saveStorage(STORAGE_KEYS.gallery, state.gallery);
         }
 
-        // 3. Feedback (Admins see all; public sees Approved via RLS)
         const { data: fbRows, error: fbErr } = await supabaseClient
           .from('feedback')
           .select('*')
@@ -393,13 +390,11 @@ GRANT ALL ON public.site_config, public.gallery, public.feedback, public.student
           saveStorage(STORAGE_KEYS.feedback, state.feedbacks);
         }
 
-        // 4. Live Public Registration Count
         const { data: countData, error: countErr } = await supabaseClient.rpc('get_live_registration_count');
         if (!countErr && typeof countData === 'number') {
           state.liveStudentCount = countData;
         }
 
-        // 5. Students List (Full rows visible to all authenticated admins)
         if (state.isAdminAuth) {
           const { data: stRows, error: stErr } = await supabaseClient
             .from('students')
@@ -1131,8 +1126,7 @@ GRANT ALL ON public.site_config, public.gallery, public.feedback, public.student
         s.paymentStatus, s.totalFee, s.tokenAmount, s.amountReceived, s.remainingBalance,
         s.paymentMethod || '', s.transactionId || '', s.paymentDate || ''
       ]);
-      const csvContent = [headers.join(','), ...rows.map((r) => r.join(','))].join('
-');
+      const csvContent = [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
       const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
