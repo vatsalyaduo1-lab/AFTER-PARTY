@@ -12,6 +12,8 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
   <!-- Lucide Icons CDN -->
   <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- Supabase Auth SDK -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script>
     tailwind.config = {
       theme: {
@@ -154,19 +156,19 @@
       feedback: 'aura_empty_feedback',
       gallery: 'aura_empty_gallery',
       siteConfig: 'aura_site_config',
-      adminCreds: 'aura_admin_creds',
     };
 
-    const DEFAULT_ADMIN_CREDS = {
-      email: 'admin@afterparty.in',
-      password: 'admin123',
-    };
-
-    const ENV_SNIPPET = `# .env.local (Frontend - safe to expose anon key with RLS)
+    const ENV_SNIPPET = `# Browser configuration: anon/publishable key only; protect data with RLS
 VITE_SUPABASE_URL=https://drwbdaenxebstlueykpd.supabase.co
 VITE_SUPABASE_ANON_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRyd2JkYWVueGVic3RsdWV5a3BkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc1NzY1NzgsImV4cCI6MjExMzE1MjU3OH0.w3MOjT3oKJxZ0GEbYBQT3ntc4lNPOZpiFnMFfEGSMGM
 
-# NEVER expose SUPABASE_SERVICE_ROLE_KEY in frontend code!`;
+    # NEVER expose SUPABASE_SERVICE_ROLE_KEY in frontend code!`;
+
+    // Supabase client: the anon/publishable key is intended for browser use.
+    // Access is protected by Supabase Auth + RLS, never by a frontend password.
+    const SUPABASE_URL = 'https://drwbdaenxebstlueykpd.supabase.co';
+    const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRyd2JkYWVueGVic3RsdWV5a3BkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc1NzY1NzgsImV4cCI6MjExMzE1MjU3OH0.w3MOjT3oKJxZ0GEbYBQT3ntc4lNPOZpiFnMFfEGSMGM';
+    const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
     const SUPABASE_SQL_SCHEMA = `-- AURA AFTER - Production Supabase PostgreSQL Schema, RLS & Realtime
 CREATE TABLE IF NOT EXISTS public.admin_profiles (
@@ -175,6 +177,12 @@ CREATE TABLE IF NOT EXISTS public.admin_profiles (
   role TEXT NOT NULL DEFAULT 'admin' CHECK (role IN ('admin', 'superadmin')),
   created_at TIMESTAMPTZ DEFAULT now()
 );
+
+ALTER TABLE public.admin_profiles ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "Admins can read their own profile" ON public.admin_profiles;
+CREATE POLICY "Admins can read their own profile"
+  ON public.admin_profiles FOR SELECT TO authenticated
+  USING (id = auth.uid());
 
 CREATE TABLE IF NOT EXISTS public.students (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -228,21 +236,13 @@ CREATE TABLE IF NOT EXISTS public.payments (
       }
     };
 
-    const loadAdminCreds = () => {
-      try {
-        const raw = localStorage.getItem(STORAGE_KEYS.adminCreds);
-        return raw ? { ...DEFAULT_ADMIN_CREDS, ...JSON.parse(raw) } : { ...DEFAULT_ADMIN_CREDS };
-      } catch {
-        return { ...DEFAULT_ADMIN_CREDS };
-      }
-    };
+
 
     const state = {
       activeView: 'home',
       adminTab: 'overview',
       isAdminAuth: false,
       adminEmail: '',
-      adminCreds: loadAdminCreds(),
       mobileMenuOpen: false,
 
       siteConfig: loadSiteConfig(),
@@ -410,7 +410,8 @@ CREATE TABLE IF NOT EXISTS public.payments (
       }
     }
 
-    function handleLogout() {
+    async function handleLogout() {
+      await supabase.auth.signOut();
       state.isAdminAuth = false;
       state.adminEmail = '';
       state.activeView = 'home';
@@ -496,11 +497,12 @@ CREATE TABLE IF NOT EXISTS public.payments (
     // ==========================================
     // AUTH & FORM HANDLERS
     // ==========================================
-    function handleAdminLogin(e) {
+    async function handleAdminLogin(e) {
       e.preventDefault();
       const email = document.getElementById('login-email').value.trim();
-      const password = document.getElementById('login-password').value.trim();
+      const password = document.getElementById('login-password').value;
       const errorBox = document.getElementById('login-error');
+      const btn = document.getElementById('login-submit-btn');
 
       if (!email || !password) {
         errorBox.textContent = 'Please enter both email and password.';
@@ -508,56 +510,88 @@ CREATE TABLE IF NOT EXISTS public.payments (
         return;
       }
 
-      if (email.toLowerCase() !== state.adminCreds.email.toLowerCase() || password !== state.adminCreds.password) {
-        errorBox.textContent = 'Invalid admin email or password!';
-        errorBox.classList.remove('hidden');
-        showToast('Wrong password or email.', 'error');
-        return;
-      }
-
       errorBox.classList.add('hidden');
-      const btn = document.getElementById('login-submit-btn');
       btn.disabled = true;
       btn.textContent = 'Signing in...';
-      setTimeout(() => {
+      try {
+        const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+        if (error) throw error;
+
+        // Only users explicitly registered in admin_profiles can open the dashboard.
+        const { data: profile, error: profileError } = await supabase
+          .from('admin_profiles')
+          .select('role,email')
+          .eq('id', data.user.id)
+          .maybeSingle();
+
+        if (profileError) throw profileError;
+        if (!profile || !['admin', 'superadmin'].includes(profile.role)) {
+          await supabase.auth.signOut();
+          throw new Error('This account is not authorised as an event admin.');
+        }
+
         state.isAdminAuth = true;
-        state.adminEmail = email;
+        state.adminEmail = data.user.email || email;
         state.activeView = 'admin-dashboard';
         render();
         showToast(`Welcome back to ${state.siteConfig.brandName} Admin!`, 'success');
-      }, 350);
+      } catch (error) {
+        errorBox.textContent = error.message || 'Unable to sign in. Please check your credentials.';
+        errorBox.classList.remove('hidden');
+        showToast(errorBox.textContent, 'error');
+        btn.disabled = false;
+        btn.textContent = 'Sign In to Dashboard';
+      }
     }
 
-    function handleUpdateAdminPassword(e) {
+    async function handleUpdateAdminPassword(e) {
       e.preventDefault();
-      const newEmail = document.getElementById('sec-admin-email').value.trim() || state.adminCreds.email;
+      const newEmail = document.getElementById('sec-admin-email').value.trim();
       const currentPass = document.getElementById('sec-current-pass').value;
       const newPass = document.getElementById('sec-new-pass').value;
       const confirmPass = document.getElementById('sec-confirm-pass').value;
-
-      if (currentPass !== state.adminCreds.password) {
-        showToast('Current password is incorrect.', 'error');
+      const user = (await supabase.auth.getUser()).data.user;
+      if (!user?.email) {
+        showToast('Session expired. Please sign in again.', 'error');
+        handleLogout();
         return;
       }
-      if (newPass && newPass.length < 4) {
-        showToast('New password must be at least 4 characters.', 'error');
+      if (!currentPass) {
+        showToast('Enter your current password to confirm this change.', 'error');
         return;
       }
-      if (newPass !== confirmPass) {
+      if (newPass && newPass.length < 8) {
+        showToast('New password must be at least 8 characters.', 'error');
+        return;
+      }
+      if (newPass && newPass !== confirmPass) {
         showToast('New passwords do not match.', 'error');
         return;
       }
+      try {
+        // Re-authenticate before changing account credentials.
+        const { error: verifyError } = await supabase.auth.signInWithPassword({ email: user.email, password: currentPass });
+        if (verifyError) throw new Error('Current password is incorrect.');
 
-      const updatedCreds = {
-        email: newEmail,
-        password: newPass || state.adminCreds.password,
-      };
-      state.adminCreds = updatedCreds;
-      state.adminEmail = newEmail;
-      saveStorage(STORAGE_KEYS.adminCreds, updatedCreds);
-      e.target.reset();
-      document.getElementById('sec-admin-email').value = newEmail;
-      showToast('Admin credentials updated successfully!', 'success');
+        const updates = {};
+        if (newPass) updates.password = newPass;
+        if (newEmail && newEmail.toLowerCase() !== user.email.toLowerCase()) updates.email = newEmail;
+        if (Object.keys(updates).length === 0) {
+          showToast('No changes to save.', 'info');
+          return;
+        }
+        const { data, error } = await supabase.auth.updateUser(updates);
+        if (error) throw error;
+
+        e.target.reset();
+        const emailField = document.getElementById('sec-admin-email');
+        if (emailField) emailField.value = data.user?.email || user.email;
+        state.adminEmail = data.user?.email || user.email;
+        renderHeader();
+        showToast(updates.email ? 'Update submitted. Check your inbox to confirm the new email.' : 'Admin password updated successfully.', 'success');
+      } catch (error) {
+        showToast(error.message || 'Could not update admin credentials.', 'error');
+      }
     }
 
     function handleSaveSiteSettings(e) {
@@ -1142,7 +1176,7 @@ CREATE TABLE IF NOT EXISTS public.payments (
             <form onsubmit="handleAdminLogin(event)" class="space-y-4">
               <div>
                 <label class="block text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-1.5">Admin Email</label>
-                <input id="login-email" type="email" required value="${escapeHtml(state.adminCreds.email)}" placeholder="admin@afterparty.in" class="w-full px-4 py-3 rounded-xl bg-black/40 border border-white/10 text-white placeholder-zinc-500 focus:outline-none focus:border-violet-500" />
+                <input id="login-email" type="email" required placeholder="admin@example.com" class="w-full px-4 py-3 rounded-xl bg-black/40 border border-white/10 text-white placeholder-zinc-500 focus:outline-none focus:border-violet-500" />
               </div>
               <div>
                 <label class="block text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-1.5">Password</label>
@@ -1151,9 +1185,6 @@ CREATE TABLE IF NOT EXISTS public.payments (
               <button id="login-submit-btn" type="submit" class="w-full py-3.5 rounded-xl bg-gradient-to-r from-violet-600 to-blue-600 hover:from-violet-500 hover:to-blue-500 text-white font-bold transition-all disabled:opacity-60">
                 Sign In
               </button>
-              <p class="text-[11px] text-center text-zinc-500 pt-1">
-                Default Password: <code class="text-violet-300 font-mono">admin123</code> (Change inside Dashboard → Site Settings)
-              </p>
               <button type="button" onclick="setView('home')" class="w-full py-2 text-sm text-zinc-400 hover:text-white transition-colors">
                 Back to Public Site
               </button>
@@ -1226,12 +1257,12 @@ CREATE TABLE IF NOT EXISTS public.payments (
                   <i data-lucide="lock" class="w-5 h-5 text-emerald-400"></i>
                   Admin Security &amp; Password
                 </h2>
-                <p class="text-xs text-zinc-400 mt-1">Change your admin login email or password. Stored securely in your browser.</p>
+                <p class="text-xs text-zinc-400 mt-1">Change your Supabase Auth email or password. Credentials are managed by Supabase.</p>
               </div>
               <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
                   <label class="block text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-1.5">Admin Email</label>
-                  <input id="sec-admin-email" type="email" required value="${escapeHtml(state.adminCreds.email)}" class="w-full px-4 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-sm focus:outline-none focus:border-emerald-500" />
+                  <input id="sec-admin-email" type="email" required value="${escapeHtml(state.adminEmail)}" class="w-full px-4 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-sm focus:outline-none focus:border-emerald-500" />
                 </div>
                 <div>
                   <label class="block text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-1.5">Current Password *</label>
@@ -1239,7 +1270,7 @@ CREATE TABLE IF NOT EXISTS public.payments (
                 </div>
                 <div>
                   <label class="block text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-1.5">New Password</label>
-                  <input id="sec-new-pass" type="password" placeholder="Min 4 characters" class="w-full px-4 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-sm focus:outline-none focus:border-emerald-500" />
+                  <input id="sec-new-pass" type="password" placeholder="At least 8 characters" class="w-full px-4 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-sm focus:outline-none focus:border-emerald-500" />
                 </div>
                 <div>
                   <label class="block text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-1.5">Confirm New Password</label>
@@ -1763,7 +1794,25 @@ CREATE TABLE IF NOT EXISTS public.payments (
       renderModal();
     }
 
-    window.addEventListener('DOMContentLoaded', render);
+    window.addEventListener('DOMContentLoaded', async () => {
+      render();
+      try {
+        const { data: { user } } = await supabase.auth.getUser();
+        if (user) {
+          const { data: profile, error } = await supabase.from('admin_profiles').select('role').eq('id', user.id).maybeSingle();
+          if (!error && profile && ['admin', 'superadmin'].includes(profile.role)) {
+            state.isAdminAuth = true;
+            state.adminEmail = user.email || '';
+            state.activeView = 'admin-dashboard';
+            render();
+          } else {
+            await supabase.auth.signOut();
+          }
+        }
+      } catch (error) {
+        console.error('Could not restore admin session:', error);
+      }
+    });
   </script>
 </body>
 </html>
