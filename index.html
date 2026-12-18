@@ -168,7 +168,15 @@ VITE_SUPABASE_ANON_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFz
     // Access is protected by Supabase Auth + RLS, never by a frontend password.
     const SUPABASE_URL = 'https://drwbdaenxebstlueykpd.supabase.co';
     const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRyd2JkYWVueGVic3RsdWV5a3BkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc1NzY1NzgsImV4cCI6MjExMzE1MjU3OH0.w3MOjT3oKJxZ0GEbYBQT3ntc4lNPOZpiFnMFfEGSMGM';
-    const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    const supabaseClient = (window.supabase && typeof window.supabase.createClient === 'function')
+      ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+      : null;
+
+    function refreshIcons() {
+      if (window.lucide && typeof window.lucide.createIcons === 'function') {
+        window.lucide.createIcons();
+      }
+    }
 
     const SUPABASE_SQL_SCHEMA = `-- AURA AFTER - Production Supabase PostgreSQL Schema, RLS & Realtime
 CREATE TABLE IF NOT EXISTS public.admin_profiles (
@@ -338,7 +346,7 @@ CREATE TABLE IF NOT EXISTS public.payments (
         <span class="text-sm font-medium">${escapeHtml(message)}</span>
       `;
       container.appendChild(toast);
-      lucide.createIcons();
+      refreshIcons();
 
       setTimeout(() => {
         toast.style.opacity = '0';
@@ -411,7 +419,7 @@ CREATE TABLE IF NOT EXISTS public.payments (
     }
 
     async function handleLogout() {
-      await supabase.auth.signOut();
+      if (supabaseClient) await supabaseClient.auth.signOut();
       state.isAdminAuth = false;
       state.adminEmail = '';
       state.activeView = 'home';
@@ -436,7 +444,7 @@ CREATE TABLE IF NOT EXISTS public.payments (
             </button>`
           )
           .join('');
-        lucide.createIcons();
+        window.lucide.createIcons();
       }
     }
 
@@ -514,11 +522,12 @@ CREATE TABLE IF NOT EXISTS public.payments (
       btn.disabled = true;
       btn.textContent = 'Signing in...';
       try {
-        const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+        if (!supabaseClient) throw new Error('Supabase library did not load. Check your internet connection and refresh the page.');
+      const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
         if (error) throw error;
 
         // Only users explicitly registered in admin_profiles can open the dashboard.
-        const { data: profile, error: profileError } = await supabase
+        const { data: profile, error: profileError } = await supabaseClient
           .from('admin_profiles')
           .select('role,email')
           .eq('id', data.user.id)
@@ -526,7 +535,7 @@ CREATE TABLE IF NOT EXISTS public.payments (
 
         if (profileError) throw profileError;
         if (!profile || !['admin', 'superadmin'].includes(profile.role)) {
-          await supabase.auth.signOut();
+          if (supabaseClient) await supabaseClient.auth.signOut();
           throw new Error('This account is not authorised as an event admin.');
         }
 
@@ -550,7 +559,8 @@ CREATE TABLE IF NOT EXISTS public.payments (
       const currentPass = document.getElementById('sec-current-pass').value;
       const newPass = document.getElementById('sec-new-pass').value;
       const confirmPass = document.getElementById('sec-confirm-pass').value;
-      const user = (await supabase.auth.getUser()).data.user;
+      if (!supabaseClient) throw new Error('Supabase library did not load. Check your internet connection and refresh the page.');
+      const user = (await supabaseClient.auth.getUser()).data.user;
       if (!user?.email) {
         showToast('Session expired. Please sign in again.', 'error');
         handleLogout();
@@ -570,7 +580,7 @@ CREATE TABLE IF NOT EXISTS public.payments (
       }
       try {
         // Re-authenticate before changing account credentials.
-        const { error: verifyError } = await supabase.auth.signInWithPassword({ email: user.email, password: currentPass });
+        const { error: verifyError } = await supabaseClient.auth.signInWithPassword({ email: user.email, password: currentPass });
         if (verifyError) throw new Error('Current password is incorrect.');
 
         const updates = {};
@@ -580,7 +590,7 @@ CREATE TABLE IF NOT EXISTS public.payments (
           showToast('No changes to save.', 'info');
           return;
         }
-        const { data, error } = await supabase.auth.updateUser(updates);
+        const { data, error } = await supabaseClient.auth.updateUser(updates);
         if (error) throw error;
 
         e.target.reset();
@@ -872,7 +882,7 @@ CREATE TABLE IF NOT EXISTS public.payments (
       } else {
         mobileMenu.classList.add('hidden');
       }
-      lucide.createIcons();
+      refreshIcons();
     }
 
     function renderHomeView() {
@@ -1603,7 +1613,7 @@ CREATE TABLE IF NOT EXISTS public.payments (
           </div>
         `;
       }
-      lucide.createIcons();
+      refreshIcons();
     }
 
     function renderModal() {
@@ -1769,7 +1779,7 @@ CREATE TABLE IF NOT EXISTS public.payments (
           </div>
         `;
       }
-      lucide.createIcons();
+      refreshIcons();
     }
 
     function renderApp() {
@@ -1785,7 +1795,7 @@ CREATE TABLE IF NOT EXISTS public.payments (
         root.innerHTML = renderAdminDashboardView();
         if (state.adminTab === 'overview') renderStudentsTableBody();
       }
-      lucide.createIcons();
+      refreshIcons();
     }
 
     function render() {
@@ -1796,17 +1806,21 @@ CREATE TABLE IF NOT EXISTS public.payments (
 
     window.addEventListener('DOMContentLoaded', async () => {
       render();
+      if (!supabaseClient) {
+        console.error('Supabase SDK failed to load. Public website is shown, but admin login needs internet access.');
+        return;
+      }
       try {
-        const { data: { user } } = await supabase.auth.getUser();
+        const { data: { user } } = await supabaseClient.auth.getUser();
         if (user) {
-          const { data: profile, error } = await supabase.from('admin_profiles').select('role').eq('id', user.id).maybeSingle();
+          const { data: profile, error } = await supabaseClient.from('admin_profiles').select('role').eq('id', user.id).maybeSingle();
           if (!error && profile && ['admin', 'superadmin'].includes(profile.role)) {
             state.isAdminAuth = true;
             state.adminEmail = user.email || '';
             state.activeView = 'admin-dashboard';
             render();
           } else {
-            await supabase.auth.signOut();
+            if (supabaseClient) await supabaseClient.auth.signOut();
           }
         }
       } catch (error) {
