@@ -1,0 +1,1492 @@
+import React, { useState, useEffect, useMemo } from 'react';
+import {
+  Sparkles, Calendar, Clock, MapPin, Users, IndianRupee, CheckCircle2,
+  AlertCircle, ShieldCheck, LogOut, Search, Download, Upload, Trash2,
+  Edit3, Eye, Star, X, Menu, ChevronRight, Camera, MessageSquare,
+  Database, Copy, Check, CreditCard, Plus, ArrowUpRight, Zap, Instagram,
+  Mail, Phone, RefreshCw, Award, Lock, FileSpreadsheet, Image as ImageIcon
+} from 'lucide-react';
+
+// ==========================================
+// EVENT METADATA (NO FAKE STATS OR RECORDS)
+// ==========================================
+const EVENT_CONFIG = {
+  name: 'AURA AFTER',
+  tagline: 'Neon Edition 2026',
+  date: 'Saturday, Dec 26, 2026',
+  time: '10:30 PM – 04:00 AM',
+  venue: 'Skyline Vault Rooftop, Bhopal',
+};
+
+// ==========================================
+// CLEAN EMPTY LOCALSTORAGE KEYS
+// ==========================================
+const STORAGE_KEYS = {
+  students: 'aura_empty_students',
+  feedback: 'aura_empty_feedback',
+  gallery: 'aura_empty_gallery',
+  events: 'aura_empty_events',
+};
+
+// ==========================================
+// PRODUCTION SUPABASE SQL SCHEMA & RLS
+// ==========================================
+const SUPABASE_SQL_SCHEMA = `-- AURA AFTER - Production Supabase PostgreSQL Schema, RLS & Realtime
+-- Run this entire script in your Supabase SQL Editor
+
+-- 1. ADMIN PROFILES (Links to Supabase Auth users)
+CREATE TABLE IF NOT EXISTS public.admin_profiles (
+  id UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
+  email TEXT UNIQUE NOT NULL,
+  role TEXT NOT NULL DEFAULT 'admin' CHECK (role IN ('admin', 'superadmin')),
+  created_at TIMESTAMPTZ DEFAULT now()
+);
+
+-- 2. EVENTS TABLE
+CREATE TABLE IF NOT EXISTS public.events (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  name TEXT NOT NULL,
+  tagline TEXT,
+  event_date TIMESTAMPTZ NOT NULL,
+  venue TEXT NOT NULL,
+  is_active BOOLEAN DEFAULT true,
+  created_at TIMESTAMPTZ DEFAULT now()
+);
+
+-- 3. STUDENTS TABLE
+CREATE TABLE IF NOT EXISTS public.students (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  event_id UUID REFERENCES public.events(id) ON DELETE SET NULL,
+  booking_id TEXT UNIQUE NOT NULL,
+  full_name TEXT NOT NULL,
+  phone TEXT UNIQUE NOT NULL,
+  college TEXT,
+  email TEXT,
+  registration_date TIMESTAMPTZ DEFAULT now(),
+  created_at TIMESTAMPTZ DEFAULT now()
+);
+
+-- 4. PAYMENTS TABLE (Admin-Controlled Only)
+CREATE TABLE IF NOT EXISTS public.payments (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  student_id UUID UNIQUE NOT NULL REFERENCES public.students(id) ON DELETE CASCADE,
+  total_fee NUMERIC(10,2) NOT NULL DEFAULT 0,
+  token_amount NUMERIC(10,2) NOT NULL DEFAULT 0,
+  amount_received NUMERIC(10,2) NOT NULL DEFAULT 0,
+  remaining_balance NUMERIC(10,2) GENERATED ALWAYS AS (GREATEST(total_fee - amount_received, 0)) STORED,
+  payment_method TEXT CHECK (payment_method IN ('UPI', 'Cash', 'Bank Transfer')),
+  transaction_id TEXT,
+  payment_date DATE,
+  payment_status TEXT NOT NULL DEFAULT 'Pending' CHECK (payment_status IN ('Pending', 'Token Paid', 'Partially Paid', 'Fully Paid')),
+  updated_at TIMESTAMPTZ DEFAULT now()
+);
+
+-- 5. GALLERY TABLE
+CREATE TABLE IF NOT EXISTS public.gallery (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  event_id UUID REFERENCES public.events(id) ON DELETE SET NULL,
+  image_url TEXT NOT NULL,
+  caption TEXT NOT NULL,
+  event_name TEXT NOT NULL,
+  uploaded_by UUID REFERENCES auth.users(id),
+  created_at TIMESTAMPTZ DEFAULT now()
+);
+
+-- 6. FEEDBACK TABLE
+CREATE TABLE IF NOT EXISTS public.feedback (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  student_name TEXT NOT NULL,
+  rating INTEGER NOT NULL CHECK (rating >= 1 AND rating <= 5),
+  comment TEXT NOT NULL,
+  photo_url TEXT,
+  status TEXT NOT NULL DEFAULT 'Pending' CHECK (status IN ('Pending', 'Approved', 'Rejected')),
+  created_at TIMESTAMPTZ DEFAULT now()
+);
+
+-- HELPER FUNCTION TO VERIFY ADMIN ROLE
+CREATE OR REPLACE FUNCTION public.is_admin()
+RETURNS BOOLEAN AS $$
+  SELECT EXISTS (
+    SELECT 1 FROM public.admin_profiles WHERE id = auth.uid()
+  );
+$$ LANGUAGE sql SECURITY DEFINER STABLE;
+
+-- ENABLE ROW LEVEL SECURITY (RLS) ON EVERY TABLE
+ALTER TABLE public.admin_profiles ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.events ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.students ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.payments ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.gallery ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.feedback ENABLE ROW LEVEL SECURITY;
+
+-- PUBLIC POLICIES (Anonymous Visitors / Students)
+CREATE POLICY "Public can view active events" ON public.events FOR SELECT USING (is_active = true);
+CREATE POLICY "Public can submit registration" ON public.students FOR INSERT WITH CHECK (true);
+CREATE POLICY "Public can view gallery" ON public.gallery FOR SELECT USING (true);
+CREATE POLICY "Public can view approved feedback" ON public.feedback FOR SELECT USING (status = 'Approved');
+CREATE POLICY "Public can submit feedback" ON public.feedback FOR INSERT WITH CHECK (status = 'Pending');
+
+-- ADMIN-ONLY POLICIES (Strict Server-Side Role Check)
+CREATE POLICY "Admins can view own profile" ON public.admin_profiles FOR SELECT USING (auth.uid() = id);
+CREATE POLICY "Admins full access events" ON public.events FOR ALL USING (public.is_admin());
+CREATE POLICY "Admins full access students" ON public.students FOR ALL USING (public.is_admin());
+CREATE POLICY "Admins full access payments" ON public.payments FOR ALL USING (public.is_admin());
+CREATE POLICY "Admins full access gallery" ON public.gallery FOR ALL USING (public.is_admin());
+CREATE POLICY "Admins full access feedback" ON public.feedback FOR ALL USING (public.is_admin());
+
+-- ENABLE REALTIME REPLICATION
+ALTER PUBLICATION supabase_realtime ADD TABLE public.students;
+ALTER PUBLICATION supabase_realtime ADD TABLE public.payments;
+ALTER PUBLICATION supabase_realtime ADD TABLE public.gallery;
+ALTER PUBLICATION supabase_realtime ADD TABLE public.feedback;`;
+
+const ENV_SNIPPET = `# .env.local (Frontend - safe to expose anon key with RLS)
+VITE_SUPABASE_URL=https://your-project-id.supabase.co
+VITE_SUPABASE_ANON_KEY=your-public-anon-key-here
+
+# NEVER expose SUPABASE_SERVICE_ROLE_KEY in frontend code!`;
+
+// ==========================================
+// UTILITY HELPERS
+// ==========================================
+const generateBookingId = () => {
+  const random = Math.floor(1000 + Math.random() * 9000);
+  return `AP-2026-${random}`;
+};
+
+const formatCurrency = (amount) => {
+  return new Intl.NumberFormat('en-IN', {
+    style: 'currency',
+    currency: 'INR',
+    maximumFractionDigits: 0,
+  }).format(Number(amount) || 0);
+};
+
+const getStatusBadgeClasses = (status) => {
+  switch (status) {
+    case 'Fully Paid':
+      return 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 shadow-[0_0_12px_rgba(16,185,129,0.18)]';
+    case 'Token Paid':
+      return 'bg-amber-500/15 text-amber-300 border border-amber-500/30 shadow-[0_0_12px_rgba(245,158,11,0.18)]';
+    case 'Partially Paid':
+      return 'bg-blue-500/15 text-blue-400 border border-blue-500/30 shadow-[0_0_12px_rgba(59,130,246,0.18)]';
+    case 'Pending':
+    default:
+      return 'bg-rose-500/15 text-rose-400 border border-rose-500/30 shadow-[0_0_12px_rgba(244,63,94,0.18)]';
+  }
+};
+
+// ==========================================
+// MAIN APP COMPONENT
+// ==========================================
+export default function App() {
+  // Navigation & Auth State
+  const [activeView, setActiveView] = useState('home'); // 'home' | 'admin-login' | 'admin-dashboard'
+  const [adminTab, setAdminTab] = useState('overview'); // 'overview' | 'gallery' | 'feedback' | 'supabase'
+  const [isAdminAuth, setIsAdminAuth] = useState(false);
+  const [adminEmail, setAdminEmail] = useState('');
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  // Persisted Data State — ALWAYS STARTS COMPLETELY EMPTY
+  const [students, setStudents] = useState(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEYS.students);
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
+
+  const [gallery, setGallery] = useState(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEYS.gallery);
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
+
+  const [feedbacks, setFeedbacks] = useState(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEYS.feedback);
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
+
+  // Sync to localStorage
+  useEffect(() => {
+    try { localStorage.setItem(STORAGE_KEYS.students, JSON.stringify(students)); } catch (e) { console.error(e); }
+  }, [students]);
+
+  useEffect(() => {
+    try { localStorage.setItem(STORAGE_KEYS.gallery, JSON.stringify(gallery)); } catch (e) { console.error(e); }
+  }, [gallery]);
+
+  useEffect(() => {
+    try { localStorage.setItem(STORAGE_KEYS.feedback, JSON.stringify(feedbacks)); } catch (e) { console.error(e); }
+  }, [feedbacks]);
+
+  // Modals & Overlays
+  const [showRegisterModal, setShowRegisterModal] = useState(false);
+  const [registrationSuccess, setRegistrationSuccess] = useState(null);
+  const [copiedBookingId, setCopiedBookingId] = useState(false);
+  const [lightboxImage, setLightboxImage] = useState(null);
+  const [viewingStudent, setViewingStudent] = useState(null);
+  const [editingStudent, setEditingStudent] = useState(null);
+  const [paymentModalStudent, setPaymentModalStudent] = useState(null);
+  const [deletingStudent, setDeletingStudent] = useState(null);
+  const [deletingPhoto, setDeletingPhoto] = useState(null);
+  const [galleryFilter, setGalleryFilter] = useState('All');
+
+  // Search & Filter (Admin)
+  const [searchQuery, setSearchQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState('All');
+
+  // Admin Login Form
+  const [loginEmail, setLoginEmail] = useState('');
+  const [loginPassword, setLoginPassword] = useState('');
+  const [loginLoading, setLoginLoading] = useState(false);
+
+  // Copy states for Supabase Tab
+  const [copiedSql, setCopiedSql] = useState(false);
+  const [copiedEnv, setCopiedEnv] = useState(false);
+
+  // Toasts
+  const [toasts, setToasts] = useState([]);
+  const addToast = (message, type = 'success') => {
+    const id = Date.now() + Math.random();
+    setToasts((prev) => [...prev, { id, message, type }]);
+    setTimeout(() => {
+      setToasts((prev) => prev.filter((t) => t.id !== id));
+    }, 3800);
+  };
+
+  // ==========================================
+  // LIVE CALCULATED KPI METRICS (ALL START AT 0)
+  // ==========================================
+  const kpis = useMemo(() => {
+    const totalStudents = students.length;
+    const tokenPaidCount = students.filter((s) => s.paymentStatus === 'Token Paid').length;
+    const fullyPaidCount = students.filter((s) => s.paymentStatus === 'Fully Paid').length;
+    const partiallyPaidCount = students.filter((s) => s.paymentStatus === 'Partially Paid').length;
+    const pendingCount = students.filter((s) => s.paymentStatus === 'Pending').length;
+    const totalAmountReceived = students.reduce((sum, s) => sum + (Number(s.amountReceived) || 0), 0);
+    const totalRemainingBalance = students.reduce((sum, s) => sum + (Number(s.remainingBalance) || 0), 0);
+
+    return {
+      totalStudents,
+      tokenPaidCount,
+      fullyPaidCount,
+      partiallyPaidCount,
+      pendingCount,
+      totalAmountReceived,
+      totalRemainingBalance,
+    };
+  }, [students]);
+
+  // Sorted newest first + filtered
+  const filteredStudents = useMemo(() => {
+    const q = searchQuery.toLowerCase().trim();
+    return [...students]
+      .sort((a, b) => new Date(b.createdAt || b.registrationDate) - new Date(a.createdAt || a.registrationDate))
+      .filter((s) => {
+        const matchesSearch =
+          !q ||
+          s.fullName.toLowerCase().includes(q) ||
+          s.phone.includes(q) ||
+          s.bookingId.toLowerCase().includes(q);
+        const matchesStatus = statusFilter === 'All' || s.paymentStatus === statusFilter;
+        return matchesSearch && matchesStatus;
+      });
+  }, [students, searchQuery, statusFilter]);
+
+  const approvedFeedback = useMemo(
+    () => feedbacks.filter((f) => f.status === 'Approved'),
+    [feedbacks]
+  );
+
+  const galleryEvents = useMemo(() => {
+    const unique = Array.from(new Set(gallery.map((g) => g.eventName).filter(Boolean)));
+    return ['All', ...unique];
+  }, [gallery]);
+
+  const filteredGallery = useMemo(() => {
+    if (galleryFilter === 'All') return gallery;
+    return gallery.filter((g) => g.eventName === galleryFilter);
+  }, [gallery, galleryFilter]);
+
+  // ==========================================
+  // HANDLERS
+  // ==========================================
+  const handleAdminLogin = (e) => {
+    e.preventDefault();
+    if (!loginEmail.trim() || !loginPassword.trim()) {
+      addToast('Please enter both email and password.', 'error');
+      return;
+    }
+    setLoginLoading(true);
+    setTimeout(() => {
+      setLoginLoading(false);
+      setIsAdminAuth(true);
+      setAdminEmail(loginEmail.trim());
+      setActiveView('admin-dashboard');
+      setLoginPassword('');
+      addToast('Signed in to AURA AFTER Admin Console.', 'success');
+    }, 550);
+  };
+
+  const handleLogout = () => {
+    setIsAdminAuth(false);
+    setAdminEmail('');
+    setActiveView('home');
+    addToast('Logged out securely.', 'info');
+  };
+
+  const handleExportCSV = () => {
+    if (filteredStudents.length === 0) {
+      addToast('No student records to export yet.', 'error');
+      return;
+    }
+    const headers = [
+      'Booking ID', 'Full Name', 'Phone Number', 'College Name', 'Email Address',
+      'Registration Date', 'Payment Status', 'Total Event Fee', 'Token Amount',
+      'Amount Received', 'Remaining Balance', 'Payment Method', 'Transaction ID', 'Payment Date'
+    ];
+    const rows = filteredStudents.map((s) => [
+      s.bookingId,
+      `"${(s.fullName || '').replace(/"/g, '""')}"`,
+      s.phone,
+      `"${(s.college || '').replace(/"/g, '""')}"`,
+      s.email || '',
+      s.registrationDate,
+      s.paymentStatus,
+      s.totalFee,
+      s.tokenAmount,
+      s.amountReceived,
+      s.remainingBalance,
+      s.paymentMethod || '',
+      s.transactionId || '',
+      s.paymentDate || '',
+    ]);
+    const csvContent = [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.setAttribute('download', `aura-after-students-${new Date().toISOString().slice(0, 10)}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+    addToast(`Exported ${filteredStudents.length} record(s) to CSV.`, 'success');
+  };
+
+  const scrollToSection = (id) => {
+    setMobileMenuOpen(false);
+    if (activeView !== 'home') {
+      setActiveView('home');
+      setTimeout(() => {
+        document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' });
+      }, 120);
+    } else {
+      document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' });
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-[#05050A] text-white font-sans selection:bg-violet-500/40 selection:text-white overflow-x-hidden relative">
+      {/* Ambient Radial Nightclub Glows */}
+      <div className="fixed inset-0 pointer-events-none overflow-hidden z-0">
+        <div className="absolute -top-40 -left-40 w-[520px] h-[520px] rounded-full bg-purple-600/20 blur-[130px] animate-pulse" />
+        <div className="absolute top-[28%] -right-40 w-[480px] h-[480px] rounded-full bg-blue-600/15 blur-[130px]" />
+        <div className="absolute bottom-[-160px] left-[25%] w-[600px] h-[600px] rounded-full bg-violet-700/15 blur-[150px]" />
+        <div
+          className="absolute inset-0 opacity-[0.028]"
+          style={{
+            backgroundImage:
+              'linear-gradient(rgba(255,255,255,0.14) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.14) 1px, transparent 1px)',
+            backgroundSize: '48px 48px',
+          }}
+        />
+      </div>
+
+      {/* TOAST NOTIFICATIONS */}
+      <div className="fixed bottom-5 right-5 z-[100] flex flex-col gap-2.5 max-w-sm w-[calc(100%-2.5rem)] pointer-events-none">
+        {toasts.map((toast) => (
+          <div
+            key={toast.id}
+            className={`pointer-events-auto flex items-center gap-3 px-4 py-3 rounded-2xl backdrop-blur-xl border shadow-2xl transition-all duration-300 ${
+              toast.type === 'error'
+                ? 'bg-rose-950/85 border-rose-500/40 text-rose-100'
+                : toast.type === 'info'
+                ? 'bg-blue-950/85 border-blue-500/40 text-blue-100'
+                : 'bg-emerald-950/85 border-emerald-500/40 text-emerald-100'
+            }`}
+          >
+            {toast.type === 'error' ? (
+              <AlertCircle className="w-5 h-5 text-rose-400 shrink-0" />
+            ) : (
+              <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0" />
+            )}
+            <span className="text-sm font-medium">{toast.message}</span>
+          </div>
+        ))}
+      </div>
+
+      {/* STICKY GLASSMORPHIC NAVBAR */}
+      <header className="sticky top-0 z-40 w-full backdrop-blur-xl bg-[#05050A]/80 border-b border-white/10">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between">
+          <button
+            onClick={() => setActiveView('home')}
+            className="flex items-center gap-3 group focus:outline-none"
+          >
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-violet-500 via-purple-600 to-blue-500 flex items-center justify-center shadow-[0_0_22px_rgba(139,92,246,0.5)] group-hover:scale-105 transition-transform">
+              <Sparkles className="w-5 h-5 text-white" />
+            </div>
+            <div className="text-left">
+              <div className="text-lg font-extrabold tracking-widest bg-gradient-to-r from-white via-purple-200 to-blue-300 bg-clip-text text-transparent">
+                AURA AFTER
+              </div>
+              <div className="text-[10px] tracking-[0.22em] text-violet-400 uppercase font-semibold -mt-0.5">
+                {EVENT_CONFIG.tagline}
+              </div>
+            </div>
+          </button>
+
+          <nav className="hidden md:flex items-center gap-7 text-sm font-medium text-zinc-300">
+            <button onClick={() => scrollToSection('home')} className="hover:text-white transition-colors">Home</button>
+            <button onClick={() => setShowRegisterModal(true)} className="text-violet-400 hover:text-violet-300 font-semibold transition-colors">Register</button>
+            <button onClick={() => scrollToSection('gallery')} className="hover:text-white transition-colors">Gallery</button>
+            <button onClick={() => scrollToSection('feedback')} className="hover:text-white transition-colors">Feedback</button>
+          </nav>
+
+          <div className="hidden md:flex items-center gap-3">
+            {isAdminAuth ? (
+              <>
+                <button
+                  onClick={() => setActiveView('admin-dashboard')}
+                  className="px-4 py-2 rounded-xl bg-violet-500/20 border border-violet-500/40 text-violet-200 text-sm font-semibold hover:bg-violet-500/30 transition-all flex items-center gap-2"
+                >
+                  <ShieldCheck className="w-4 h-4" />
+                  Dashboard
+                </button>
+                <button
+                  onClick={handleLogout}
+                  className="p-2.5 rounded-xl bg-white/5 border border-white/10 text-zinc-300 hover:text-rose-400 hover:border-rose-500/30 transition-all"
+                  title="Logout"
+                >
+                  <LogOut className="w-4 h-4" />
+                </button>
+              </>
+            ) : (
+              <button
+                onClick={() => setActiveView('admin-login')}
+                className="px-4 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 text-sm font-medium text-zinc-200 transition-all flex items-center gap-2"
+              >
+                <Lock className="w-4 h-4 text-violet-400" />
+                Admin Login
+              </button>
+            )}
+          </div>
+
+          <button
+            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+            className="md:hidden p-2.5 rounded-xl bg-white/5 border border-white/10 text-zinc-200"
+            aria-label="Toggle Menu"
+          >
+            {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+          </button>
+        </div>
+
+        {mobileMenuOpen && (
+          <div className="md:hidden px-4 pt-2 pb-5 bg-[#080812]/95 border-b border-white/10 backdrop-blur-xl flex flex-col gap-2">
+            <button onClick={() => scrollToSection('home')} className="py-2.5 px-3 text-left rounded-xl hover:bg-white/5 text-zinc-200">Home</button>
+            <button onClick={() => { setMobileMenuOpen(false); setShowRegisterModal(true); }} className="py-2.5 px-3 text-left rounded-xl bg-gradient-to-r from-violet-600 to-blue-600 text-white font-semibold">Register Now</button>
+            <button onClick={() => scrollToSection('gallery')} className="py-2.5 px-3 text-left rounded-xl hover:bg-white/5 text-zinc-200">Gallery</button>
+            <button onClick={() => scrollToSection('feedback')} className="py-2.5 px-3 text-left rounded-xl hover:bg-white/5 text-zinc-200">Feedback</button>
+            <button
+              onClick={() => {
+                setMobileMenuOpen(false);
+                setActiveView(isAdminAuth ? 'admin-dashboard' : 'admin-login');
+              }}
+              className="py-2.5 px-3 text-left rounded-xl border border-white/10 text-violet-300 flex items-center gap-2"
+            >
+              <Lock className="w-4 h-4" />
+              {isAdminAuth ? 'Admin Dashboard' : 'Admin Login'}
+            </button>
+          </div>
+        )}
+      </header>
+
+      {/* ========================================== */}
+      {/* VIEW 1: PUBLIC HOMEPAGE                    */}
+      {/* ========================================== */}
+      {activeView === 'home' && (
+        <main className="relative z-10">
+          {/* HERO SECTION (ATMOSPHERIC, ZERO FAKE STATS) */}
+          <section id="home" className="relative min-h-[84vh] flex items-center justify-center px-4 sm:px-6 lg:px-8 py-20 overflow-hidden">
+            <div className="absolute inset-0 bg-gradient-to-b from-purple-950/20 via-[#05050A]/75 to-[#05050A]" />
+
+            <div className="relative max-w-4xl mx-auto text-center flex flex-col items-center">
+              <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/5 border border-violet-500/30 backdrop-blur-md text-xs sm:text-sm font-medium text-violet-200 mb-6 shadow-[0_0_25px_rgba(139,92,246,0.2)]">
+                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                Live Registration Open • Official Portal
+              </div>
+
+              <h1 className="text-4xl sm:text-6xl lg:text-7xl font-black tracking-tight leading-[1.08] mb-6">
+                <span className="bg-gradient-to-r from-white via-purple-100 to-white bg-clip-text text-transparent">
+                  THE NIGHT DOESN&apos;T
+                </span>
+                <br />
+                <span className="bg-gradient-to-r from-violet-400 via-fuchsia-400 to-blue-400 bg-clip-text text-transparent drop-shadow-[0_0_32px_rgba(168,85,247,0.35)]">
+                  END HERE.
+                </span>
+              </h1>
+
+              <p className="max-w-2xl text-base sm:text-lg text-zinc-300 leading-relaxed mb-8">
+                Register now to reserve your spot at Bhopal&apos;s premier after-party. Receive your unique
+                Booking ID instantly while payments and passes are securely verified by the event team.
+              </p>
+
+              <div className="flex flex-wrap items-center justify-center gap-3 mb-10">
+                <div className="flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-white/5 border border-white/10 backdrop-blur-md text-sm text-zinc-200">
+                  <Calendar className="w-4 h-4 text-violet-400" />
+                  {EVENT_CONFIG.date}
+                </div>
+                <div className="flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-white/5 border border-white/10 backdrop-blur-md text-sm text-zinc-200">
+                  <Clock className="w-4 h-4 text-blue-400" />
+                  {EVENT_CONFIG.time}
+                </div>
+                <div className="flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-white/5 border border-white/10 backdrop-blur-md text-sm text-zinc-200">
+                  <MapPin className="w-4 h-4 text-fuchsia-400" />
+                  {EVENT_CONFIG.venue}
+                </div>
+              </div>
+
+              <div className="flex flex-col sm:flex-row items-center gap-4">
+                <button
+                  onClick={() => setShowRegisterModal(true)}
+                  className="w-full sm:w-auto px-8 py-4 rounded-2xl bg-gradient-to-r from-violet-600 via-purple-600 to-blue-600 hover:from-violet-500 hover:to-blue-500 text-white font-bold text-base shadow-[0_0_35px_rgba(139,92,246,0.55)] hover:shadow-[0_0_45px_rgba(139,92,246,0.75)] transition-all hover:-translate-y-0.5 flex items-center justify-center gap-2"
+                >
+                  <Zap className="w-5 h-5 fill-white" />
+                  Register Now
+                </button>
+                <button
+                  onClick={() => scrollToSection('gallery')}
+                  className="w-full sm:w-auto px-8 py-4 rounded-2xl bg-white/5 hover:bg-white/10 border border-white/15 backdrop-blur-md text-white font-semibold text-base transition-all flex items-center justify-center gap-2"
+                >
+                  View Gallery
+                  <ChevronRight className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+          </section>
+
+          {/* PHOTO GALLERY SECTION (EMPTY STATE FIRST) */}
+          <section id="gallery" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-24 border-t border-white/5">
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between mb-10 gap-4">
+              <div>
+                <div className="text-xs font-bold tracking-[0.25em] text-blue-400 uppercase mb-3">
+                  After-Party Memories
+                </div>
+                <h2 className="text-3xl sm:text-4xl font-extrabold text-white">
+                  Photo Gallery
+                </h2>
+              </div>
+
+              {gallery.length > 0 && (
+                <div className="flex flex-wrap gap-2">
+                  {galleryEvents.map((ev) => (
+                    <button
+                      key={ev}
+                      onClick={() => setGalleryFilter(ev)}
+                      className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all ${
+                        galleryFilter === ev
+                          ? 'bg-violet-600 text-white'
+                          : 'bg-white/5 text-zinc-400 hover:text-white border border-white/10'
+                      }`}
+                    >
+                      {ev}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {gallery.length === 0 ? (
+              <div className="p-16 text-center rounded-3xl bg-white/[0.03] border border-dashed border-white/15 backdrop-blur-xl">
+                <div className="w-16 h-16 mx-auto mb-4 rounded-2xl bg-violet-500/10 border border-violet-500/20 flex items-center justify-center">
+                  <Camera className="w-8 h-8 text-violet-400 opacity-80" />
+                </div>
+                <h3 className="text-xl font-bold text-white mb-2">Memories are waiting to be created.</h3>
+                <p className="text-sm text-zinc-400 max-w-md mx-auto">
+                  Photos uploaded by the event admin will appear here automatically in real time.
+                </p>
+              </div>
+            ) : (
+              <div className="columns-1 sm:columns-2 lg:columns-3 gap-5 space-y-5">
+                {filteredGallery.map((photo) => (
+                  <div
+                    key={photo.id}
+                    onClick={() => setLightboxImage(photo)}
+                    className="break-inside-avoid group relative rounded-3xl overflow-hidden bg-white/5 border border-white/10 cursor-pointer hover:border-violet-500/50 transition-all shadow-xl"
+                  >
+                    <img
+                      src={photo.url}
+                      alt={photo.caption}
+                      className="w-full h-auto object-cover transition-transform duration-500 group-hover:scale-105"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex flex-col justify-end p-5">
+                      <span className="text-[11px] font-semibold text-violet-300 uppercase tracking-wider">
+                        {photo.eventName}
+                      </span>
+                      <p className="text-white font-semibold text-base mt-1">{photo.caption}</p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+
+          {/* STUDENT FEEDBACK SECTION (EMPTY STATE FIRST) */}
+          <section id="feedback" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-24 border-t border-white/5">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-start">
+              <div className="lg:col-span-7">
+                <div className="text-xs font-bold tracking-[0.25em] text-fuchsia-400 uppercase mb-3">
+                  Student Voices
+                </div>
+                <h2 className="text-3xl sm:text-4xl font-extrabold text-white mb-4">
+                  Approved Feedback
+                </h2>
+                <p className="text-zinc-400 mb-8">
+                  Only feedback approved by the admin is displayed publicly.
+                </p>
+
+                {approvedFeedback.length === 0 ? (
+                  <div className="p-14 text-center rounded-3xl bg-white/[0.03] border border-dashed border-white/15 backdrop-blur-xl">
+                    <div className="w-14 h-14 mx-auto mb-4 rounded-2xl bg-fuchsia-500/10 border border-fuchsia-500/20 flex items-center justify-center">
+                      <MessageSquare className="w-7 h-7 text-fuchsia-400 opacity-80" />
+                    </div>
+                    <h3 className="text-lg font-bold text-white mb-1">No feedback available yet.</h3>
+                    <p className="text-sm text-zinc-400">
+                      Be the first to share your experience using the form.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                    {approvedFeedback.map((fb) => (
+                      <div
+                        key={fb.id}
+                        className="p-6 rounded-3xl bg-white/[0.04] backdrop-blur-xl border border-white/10 hover:border-violet-500/30 transition-all flex flex-col justify-between"
+                      >
+                        <div>
+                          <div className="flex items-center gap-1 mb-3">
+                            {[1, 2, 3, 4, 5].map((star) => (
+                              <Star
+                                key={star}
+                                className={`w-4 h-4 ${
+                                  star <= fb.rating ? 'fill-amber-400 text-amber-400' : 'text-zinc-700'
+                                }`}
+                              />
+                            ))}
+                          </div>
+                          <p className="text-zinc-200 text-sm leading-relaxed mb-5">
+                            &ldquo;{fb.comment}&rdquo;
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-3 pt-4 border-t border-white/10">
+                          {fb.photoUrl ? (
+                            <img
+                              src={fb.photoUrl}
+                              alt={fb.studentName}
+                              className="w-10 h-10 rounded-full object-cover border border-violet-500/40"
+                            />
+                          ) : (
+                            <div className="w-10 h-10 rounded-full bg-gradient-to-br from-violet-600 to-blue-600 flex items-center justify-center font-bold text-sm">
+                              {fb.studentName.charAt(0).toUpperCase()}
+                            </div>
+                          )}
+                          <div>
+                            <div className="text-sm font-bold text-white">{fb.studentName}</div>
+                            <div className="text-xs text-zinc-400">{fb.createdAt}</div>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div className="lg:col-span-5">
+                <FeedbackForm
+                  onSubmit={(newFb) => {
+                    setFeedbacks((prev) => [newFb, ...prev]);
+                    addToast('Feedback submitted! It will appear once approved by admin.', 'success');
+                  }}
+                />
+              </div>
+            </div>
+          </section>
+
+          {/* FOOTER */}
+          <footer className="border-t border-white/10 bg-[#030307] py-14 px-4 sm:px-6 lg:px-8">
+            <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-8">
+              <div>
+                <div className="flex items-center gap-2.5 mb-2">
+                  <Sparkles className="w-5 h-5 text-violet-400" />
+                  <span className="text-lg font-extrabold tracking-widest text-white">AURA AFTER</span>
+                </div>
+                <p className="text-xs text-zinc-500">
+                  © 2026 AURA AFTER Events, Bhopal. All rights reserved.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-6 text-sm text-zinc-400">
+                <a href="mailto:hello@auraafter.in" className="hover:text-violet-300 flex items-center gap-2 transition-colors">
+                  <Mail className="w-4 h-4" /> hello@auraafter.in
+                </a>
+                <a href="tel:+919876543210" className="hover:text-violet-300 flex items-center gap-2 transition-colors">
+                  <Phone className="w-4 h-4" /> +91 98765 43210
+                </a>
+                <a href="#gallery" className="hover:text-violet-300 flex items-center gap-2 transition-colors">
+                  <Instagram className="w-4 h-4" /> @auraafter.bpl
+                </a>
+              </div>
+            </div>
+          </footer>
+        </main>
+      )}
+
+      {/* ========================================== */}
+      {/* VIEW 2: SECURE ADMIN LOGIN                 */}
+      {/* ========================================== */}
+      {activeView === 'admin-login' && (
+        <main className="relative z-10 min-h-[calc(100vh-5rem)] flex items-center justify-center px-4 py-16">
+          <div className="w-full max-w-md p-8 sm:p-10 rounded-3xl bg-white/[0.05] backdrop-blur-2xl border border-white/15 shadow-[0_0_50px_rgba(139,92,246,0.18)]">
+            <div className="text-center mb-8">
+              <div className="w-14 h-14 mx-auto mb-4 rounded-2xl bg-gradient-to-br from-violet-600 to-blue-600 flex items-center justify-center shadow-[0_0_25px_rgba(139,92,246,0.45)]">
+                <ShieldCheck className="w-7 h-7 text-white" />
+              </div>
+              <h1 className="text-2xl font-extrabold text-white mb-1">Admin Login</h1>
+              <p className="text-sm text-zinc-400">
+                Authorized organizer access only. No public admin signup.
+              </p>
+            </div>
+
+            <div className="mb-6 p-3.5 rounded-2xl bg-violet-500/10 border border-violet-500/25 text-xs text-violet-200 leading-relaxed">
+              <strong className="text-violet-300">Production Security Note:</strong> Connect this form to Supabase Auth + <span className="font-mono text-white">admin_profiles</span> role verification. No passwords or service role keys are hardcoded in frontend code. For live sandbox preview, enter any valid email &amp; password.
+            </div>
+
+            <form onSubmit={handleAdminLogin} className="space-y-4">
+              <div>
+                <label className="block text-xs font-semibold text-zinc-300 mb-1.5 uppercase tracking-wider">
+                  Admin Email
+                </label>
+                <input
+                  type="email"
+                  required
+                  value={loginEmail}
+                  onChange={(e) => setLoginEmail(e.target.value)}
+                  placeholder="admin@auraafter.in"
+                  className="w-full px-4 py-3 rounded-xl bg-black/50 border border-white/15 text-white placeholder-zinc-500 focus:outline-none focus:border-violet-500 transition-colors"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-zinc-300 mb-1.5 uppercase tracking-wider">
+                  Password
+                </label>
+                <input
+                  type="password"
+                  required
+                  value={loginPassword}
+                  onChange={(e) => setLoginPassword(e.target.value)}
+                  placeholder="••••••••"
+                  className="w-full px-4 py-3 rounded-xl bg-black/50 border border-white/15 text-white placeholder-zinc-500 focus:outline-none focus:border-violet-500 transition-colors"
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={loginLoading}
+                className="w-full mt-2 py-3.5 rounded-xl bg-gradient-to-r from-violet-600 to-blue-600 hover:from-violet-500 hover:to-blue-500 text-white font-bold shadow-[0_0_25px_rgba(139,92,246,0.4)] transition-all flex items-center justify-center gap-2 disabled:opacity-60"
+              >
+                {loginLoading ? (
+                  <RefreshCw className="w-5 h-5 animate-spin" />
+                ) : (
+                  <>
+                    <ShieldCheck className="w-5 h-5" />
+                    Sign In Securely
+                  </>
+                )}
+              </button>
+            </form>
+
+            <button
+              onClick={() => setActiveView('home')}
+              className="w-full mt-5 text-sm text-zinc-400 hover:text-white transition-colors"
+            >
+              ← Back to Homepage
+            </button>
+          </div>
+        </main>
+      )}
+
+      {/* ========================================== */}
+      {/* VIEW 3: LIVE ADMIN DASHBOARD               */}
+      {/* ========================================== */}
+      {activeView === 'admin-dashboard' && isAdminAuth && (
+        <main className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5 mb-8">
+            <div>
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-xs font-semibold mb-2">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                Authenticated: {adminEmail || 'Admin'}
+              </div>
+              <h1 className="text-2xl sm:text-3xl font-extrabold text-white">AURA Admin Console</h1>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 p-1.5 rounded-2xl bg-white/[0.04] border border-white/10 backdrop-blur-xl">
+              {[
+                { id: 'overview', label: 'Students & Payments', icon: Users },
+                { id: 'gallery', label: 'Gallery', icon: Camera },
+                { id: 'feedback', label: 'Feedback', icon: MessageSquare },
+                { id: 'supabase', label: 'Supabase SQL', icon: Database },
+              ].map((tab) => (
+                <button
+                  key={tab.id}
+                  onClick={() => setAdminTab(tab.id)}
+                  className={`px-4 py-2 rounded-xl text-sm font-semibold flex items-center gap-2 transition-all ${
+                    adminTab === tab.id
+                      ? 'bg-gradient-to-r from-violet-600 to-blue-600 text-white shadow-lg'
+                      : 'text-zinc-400 hover:text-white hover:bg-white/5'
+                  }`}
+                >
+                  <tab.icon className="w-4 h-4" />
+                  <span className="hidden sm:inline">{tab.label}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* TAB 1: STUDENTS & PAYMENTS */}
+          {adminTab === 'overview' && (
+            <div className="space-y-8">
+              {/* 7 Live KPI Cards — All Zero Initially */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3.5">
+                {[
+                  { label: 'Total Students', value: kpis.totalStudents, color: 'text-white' },
+                  { label: 'Token Paid', value: kpis.tokenPaidCount, color: 'text-amber-300' },
+                  { label: 'Fully Paid', value: kpis.fullyPaidCount, color: 'text-emerald-400' },
+                  { label: 'Partially Paid', value: kpis.partiallyPaidCount, color: 'text-blue-400' },
+                  { label: 'Pending', value: kpis.pendingCount, color: 'text-rose-400' },
+                  { label: 'Amt. Received', value: formatCurrency(kpis.totalAmountReceived), color: 'text-emerald-400' },
+                  { label: 'Remaining Bal.', value: formatCurrency(kpis.totalRemainingBalance), color: 'text-rose-300' },
+                ].map((kpi, idx) => (
+                  <div
+                    key={idx}
+                    className="p-4 rounded-2xl bg-white/[0.04] backdrop-blur-xl border border-white/10"
+                  >
+                    <div className="text-[10px] font-semibold uppercase tracking-wider text-zinc-400 mb-1">
+                      {kpi.label}
+                    </div>
+                    <div className={`text-xl font-black ${kpi.color}`}>{kpi.value}</div>
+                  </div>
+                ))}
+              </div>
+
+              {/* Toolbar */}
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4 p-4 rounded-2xl bg-white/[0.04] border border-white/10">
+                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 flex-1">
+                  <div className="relative flex-1 max-w-md">
+                    <Search className="w-4 h-4 text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      placeholder="Search name, phone, or Booking ID..."
+                      className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-black/50 border border-white/15 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-violet-500"
+                    />
+                  </div>
+                  <select
+                    value={statusFilter}
+                    onChange={(e) => setStatusFilter(e.target.value)}
+                    className="px-4 py-2.5 rounded-xl bg-black/50 border border-white/15 text-sm text-white focus:outline-none focus:border-violet-500"
+                  >
+                    <option value="All">All Statuses</option>
+                    <option value="Pending">Pending</option>
+                    <option value="Token Paid">Token Paid</option>
+                    <option value="Partially Paid">Partially Paid</option>
+                    <option value="Fully Paid">Fully Paid</option>
+                  </select>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={handleExportCSV}
+                    className="px-4 py-2.5 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 text-emerald-300 text-sm font-semibold flex items-center gap-2 transition-all"
+                  >
+                    <FileSpreadsheet className="w-4 h-4" />
+                    Export CSV
+                  </button>
+                </div>
+              </div>
+
+              {/* Table or Empty State */}
+              <div className="rounded-3xl bg-white/[0.03] border border-white/10 overflow-hidden backdrop-blur-xl">
+                {students.length === 0 ? (
+                  <div className="p-16 text-center">
+                    <div className="w-16 h-16 mx-auto mb-4 rounded-2xl bg-violet-500/10 border border-violet-500/20 flex items-center justify-center">
+                      <Users className="w-8 h-8 text-violet-400 opacity-80" />
+                    </div>
+                    <h3 className="text-lg font-bold text-white mb-1">
+                      No students registered yet. New registrations will appear here.
+                    </h3>
+                    <p className="text-sm text-zinc-400">
+                      Share your homepage link so students can submit their details.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left border-collapse min-w-[820px]">
+                      <thead>
+                        <tr className="border-b border-white/10 text-[11px] uppercase tracking-wider text-zinc-400 bg-white/[0.02]">
+                          <th className="py-4 px-5">Booking ID</th>
+                          <th className="py-4 px-5">Student</th>
+                          <th className="py-4 px-5">Phone</th>
+                          <th className="py-4 px-5">Received / Fee</th>
+                          <th className="py-4 px-5">Balance</th>
+                          <th className="py-4 px-5">Status</th>
+                          <th className="py-4 px-5 text-right">Actions</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-white/5 text-sm">
+                        {filteredStudents.length === 0 ? (
+                          <tr>
+                            <td colSpan={7} className="py-12 text-center text-zinc-500">
+                              No students match your search/filter.
+                            </td>
+                          </tr>
+                        ) : (
+                          filteredStudents.map((s) => (
+                            <tr key={s.id} className="hover:bg-white/[0.03] transition-colors">
+                              <td className="py-4 px-5 font-mono text-xs text-violet-300 font-semibold">
+                                {s.bookingId}
+                              </td>
+                              <td className="py-4 px-5">
+                                <div className="font-bold text-white">{s.fullName}</div>
+                                <div className="text-xs text-zinc-400">{s.college || '—'}</div>
+                              </td>
+                              <td className="py-4 px-5 text-zinc-300">{s.phone}</td>
+                              <td className="py-4 px-5">
+                                <div className="font-semibold text-emerald-400">{formatCurrency(s.amountReceived)}</div>
+                                <div className="text-xs text-zinc-500">of {formatCurrency(s.totalFee)}</div>
+                              </td>
+                              <td className="py-4 px-5 font-semibold text-zinc-200">
+                                {formatCurrency(s.remainingBalance)}
+                              </td>
+                              <td className="py-4 px-5">
+                                <span className={`inline-flex px-2.5 py-1 rounded-full text-xs font-semibold ${getStatusBadgeClasses(s.paymentStatus)}`}>
+                                  {s.paymentStatus}
+                                </span>
+                              </td>
+                              <td className="py-4 px-5">
+                                <div className="flex items-center justify-end gap-1.5">
+                                  <button
+                                    onClick={() => setViewingStudent(s)}
+                                    className="p-2 rounded-lg bg-white/5 hover:bg-white/10 text-zinc-300 transition-colors"
+                                    title="View Details"
+                                  >
+                                    <Eye className="w-4 h-4" />
+                                  </button>
+                                  <button
+                                    onClick={() => setPaymentModalStudent(s)}
+                                    className="p-2 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 transition-colors"
+                                    title="Manage Payment"
+                                  >
+                                    <CreditCard className="w-4 h-4" />
+                                  </button>
+                                  <button
+                                    onClick={() => setEditingStudent(s)}
+                                    className="p-2 rounded-lg bg-blue-500/10 hover:bg-blue-500/20 text-blue-400 transition-colors"
+                                    title="Edit Student"
+                                  >
+                                    <Edit3 className="w-4 h-4" />
+                                  </button>
+                                  <button
+                                    onClick={() => setDeletingStudent(s)}
+                                    className="p-2 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 transition-colors"
+                                    title="Delete Student"
+                                  >
+                                    <Trash2 className="w-4 h-4" />
+                                  </button>
+                                </div>
+                              </td>
+                            </tr>
+                          ))
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* TAB 2: GALLERY MANAGEMENT */}
+          {adminTab === 'gallery' && (
+            <AdminGalleryTab
+              gallery={gallery}
+              onAddPhotos={(newPhotos) => {
+                setGallery((prev) => [...newPhotos, ...prev]);
+                addToast(`${newPhotos.length} photo(s) uploaded to gallery!`, 'success');
+              }}
+              onRequestDelete={(photo) => setDeletingPhoto(photo)}
+            />
+          )}
+
+          {/* TAB 3: FEEDBACK MODERATION */}
+          {adminTab === 'feedback' && (
+            <AdminFeedbackTab
+              feedbacks={feedbacks}
+              onUpdateStatus={(id, status) => {
+                setFeedbacks((prev) => prev.map((f) => (f.id === id ? { ...f, status } : f)));
+                addToast(`Feedback marked as ${status}.`, 'success');
+              }}
+              onDelete={(id) => {
+                setFeedbacks((prev) => prev.filter((f) => f.id !== id));
+                addToast('Feedback deleted.', 'info');
+              }}
+            />
+          )}
+
+          {/* TAB 4: SUPABASE SETUP & SQL */}
+          {adminTab === 'supabase' && (
+            <div className="space-y-6">
+              <div className="p-6 rounded-3xl bg-white/[0.04] border border-white/10">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-4">
+                  <div>
+                    <h2 className="text-xl font-bold text-white">PostgreSQL Schema, RLS &amp; Realtime</h2>
+                    <p className="text-sm text-zinc-400">
+                      Creates <span className="font-mono text-violet-300">admin_profiles</span>, <span className="font-mono text-violet-300">events</span>, <span className="font-mono text-violet-300">students</span>, <span className="font-mono text-violet-300">payments</span>, <span className="font-mono text-violet-300">gallery</span>, and <span className="font-mono text-violet-300">feedback</span>.
+                    </p>
+                  </div>
+                  <button
+                    onClick={() => {
+                      navigator.clipboard?.writeText(SUPABASE_SQL_SCHEMA);
+                      setCopiedSql(true);
+                      addToast('SQL Schema copied to clipboard!', 'success');
+                      setTimeout(() => setCopiedSql(false), 2000);
+                    }}
+                    className="px-4 py-2 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-sm font-semibold flex items-center gap-2 transition-all shrink-0"
+                  >
+                    {copiedSql ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
+                    {copiedSql ? 'Copied!' : 'Copy SQL'}
+                  </button>
+                </div>
+                <pre className="p-5 rounded-2xl bg-[#030307] border border-white/10 text-xs sm:text-sm text-violet-200 overflow-x-auto leading-relaxed font-mono max-h-[420px]">
+                  {SUPABASE_SQL_SCHEMA}
+                </pre>
+              </div>
+
+              <div className="p-6 rounded-3xl bg-white/[0.04] border border-white/10">
+                <div className="flex items-center justify-between mb-4">
+                  <div>
+                    <h2 className="text-lg font-bold text-white">Environment Variables (.env.local)</h2>
+                    <p className="text-xs text-zinc-400">Never expose <span className="font-mono text-rose-400">SUPABASE_SERVICE_ROLE_KEY</span> on the frontend.</p>
+                  </div>
+                  <button
+                    onClick={() => {
+                      navigator.clipboard?.writeText(ENV_SNIPPET);
+                      setCopiedEnv(true);
+                      addToast('Environment snippet copied!', 'success');
+                      setTimeout(() => setCopiedEnv(false), 2000);
+                    }}
+                    className="px-3.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs font-semibold flex items-center gap-1.5"
+                  >
+                    {copiedEnv ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                    Copy
+                  </button>
+                </div>
+                <pre className="p-4 rounded-2xl bg-[#030307] border border-white/10 text-xs sm:text-sm text-emerald-300 overflow-x-auto font-mono">
+                  {ENV_SNIPPET}
+                </pre>
+              </div>
+            </div>
+          )}
+        </main>
+      )}
+
+      {/* ========================================== */}
+      {/* MODALS                                     */}
+      {/* ========================================== */}
+      {showRegisterModal && (
+        <RegistrationModal
+          existingStudents={students}
+          onClose={() => setShowRegisterModal(false)}
+          onRegister={(newStudent) => {
+            setStudents((prev) => [newStudent, ...prev]);
+            setShowRegisterModal(false);
+            setRegistrationSuccess(newStudent);
+            addToast(`Registered! Booking ID: ${newStudent.bookingId}`, 'success');
+          }}
+          onError={(msg) => addToast(msg, 'error')}
+        />
+      )}
+
+      {registrationSuccess && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
+          <div className="w-full max-w-md p-8 rounded-3xl bg-[#0D0D1A] border border-emerald-500/40 text-center shadow-[0_0_50px_rgba(16,185,129,0.25)]">
+            <div className="w-16 h-16 mx-auto mb-4 rounded-full bg-emerald-500/20 flex items-center justify-center">
+              <CheckCircle2 className="w-9 h-9 text-emerald-400" />
+            </div>
+            <h2 className="text-2xl font-extrabold text-white mb-2">Registration Successful!</h2>
+            <p className="text-zinc-400 text-sm mb-5">
+              Your spot request is recorded with initial status <strong className="text-rose-400">Pending</strong>. Save your Booking ID below:
+            </p>
+            <div className="p-4 rounded-2xl bg-black/50 border border-white/10 mb-6 flex items-center justify-between gap-3">
+              <div className="text-left">
+                <div className="text-[10px] uppercase tracking-widest text-zinc-400">Unique Booking ID</div>
+                <div className="text-xl font-black font-mono text-violet-300 tracking-wider">
+                  {registrationSuccess.bookingId}
+                </div>
+              </div>
+              <button
+                onClick={() => {
+                  navigator.clipboard?.writeText(registrationSuccess.bookingId);
+                  setCopiedBookingId(true);
+                  addToast('Booking ID copied!', 'success');
+                  setTimeout(() => setCopiedBookingId(false), 2000);
+                }}
+                className="px-3.5 py-2 rounded-xl bg-violet-600/25 hover:bg-violet-600/40 border border-violet-500/40 text-violet-200 text-xs font-semibold flex items-center gap-1.5"
+              >
+                {copiedBookingId ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                {copiedBookingId ? 'Copied' : 'Copy'}
+              </button>
+            </div>
+            <button
+              onClick={() => setRegistrationSuccess(null)}
+              className="w-full py-3 rounded-xl bg-gradient-to-r from-violet-600 to-blue-600 text-white font-bold"
+            >
+              Done
+            </button>
+          </div>
+        </div>
+      )}
+
+      {lightboxImage && (
+        <div
+          onClick={() => setLightboxImage(null)}
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/90 backdrop-blur-xl"
+        >
+          <button
+            onClick={() => setLightboxImage(null)}
+            className="absolute top-6 right-6 p-3 rounded-full bg-white/10 hover:bg-white/20 text-white"
+          >
+            <X className="w-6 h-6" />
+          </button>
+          <div className="max-w-4xl w-full" onClick={(e) => e.stopPropagation()}>
+            <img
+              src={lightboxImage.url}
+              alt={lightboxImage.caption}
+              className="w-full max-h-[75vh] object-contain rounded-2xl shadow-2xl"
+            />
+            <div className="mt-4 text-center">
+              <div className="text-lg font-bold text-white">{lightboxImage.caption}</div>
+              <div className="text-sm text-violet-300">{lightboxImage.eventName}</div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {viewingStudent && (
+        <StudentDetailsModal student={viewingStudent} onClose={() => setViewingStudent(null)} />
+      )}
+
+      {paymentModalStudent && (
+        <AdminPaymentModal
+          student={paymentModalStudent}
+          onClose={() => setPaymentModalStudent(null)}
+          onSave={(updated) => {
+            setStudents((prev) => prev.map((s) => (s.id === updated.id ? updated : s)));
+            setPaymentModalStudent(null);
+            addToast(`Payment updated for ${updated.fullName}.`, 'success');
+          }}
+        />
+      )}
+
+      {editingStudent && (
+        <EditStudentDetailsModal
+          student={editingStudent}
+          onClose={() => setEditingStudent(null)}
+          onSave={(updated) => {
+            setStudents((prev) => prev.map((s) => (s.id === updated.id ? updated : s)));
+            setEditingStudent(null);
+            addToast(`Student details updated.`, 'success');
+          }}
+        />
+      )}
+
+      {deletingStudent && (
+        <ConfirmDeleteModal
+          title="Delete Student Record?"
+          message={`Permanently delete ${deletingStudent.fullName} (${deletingStudent.bookingId})? This cannot be undone.`}
+          onCancel={() => setDeletingStudent(null)}
+          onConfirm={() => {
+            setStudents((prev) => prev.filter((s) => s.id !== deletingStudent.id));
+            setDeletingStudent(null);
+            addToast('Student record deleted.', 'info');
+          }}
+        />
+      )}
+
+      {deletingPhoto && (
+        <ConfirmDeleteModal
+          title="Delete Photo?"
+          message={`Remove "${deletingPhoto.caption}" from the photo gallery?`}
+          onCancel={() => setDeletingPhoto(null)}
+          onConfirm={() => {
+            setGallery((prev) => prev.filter((p) => p.id !== deletingPhoto.id));
+            setDeletingPhoto(null);
+            addToast('Photo deleted from gallery.', 'info');
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+// ==========================================
+// STUDENT REGISTRATION MODAL (NO PAYMENT STATUS SELECTION)
+// ==========================================
+function RegistrationModal({ existingStudents, onClose, onRegister, onError }) {
+  const [fullName, setFullName] = useState('');
+  const [phone, setPhone] = useState('');
+  const [college, setCollege] = useState('');
+  const [email, setEmail] = useState('');
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    const cleanedPhone = phone.replace(/\D/g, '');
+    if (cleanedPhone.length !== 10) {
+      onError('Please enter a valid 10-digit phone number.');
+      return;
+    }
+
+    // Prevent accidental duplicate registrations
+    const duplicatePhone = existingStudents.some((s) => s.phone === cleanedPhone);
+    if (duplicatePhone) {
+      onError('This phone number is already registered.');
+      return;
+    }
+    if (email.trim()) {
+      const duplicateEmail = existingStudents.some(
+        (s) => s.email && s.email.toLowerCase() === email.trim().toLowerCase()
+      );
+      if (duplicateEmail) {
+        onError('This email address is already registered.');
+        return;
+      }
+    }
+
+    const nowIso = new Date().toISOString();
+    const newStudent = {
+      id: `std-${Date.now()}`,
+      bookingId: generateBookingId(),
+      fullName: fullName.trim(),
+      phone: cleanedPhone,
+      college: college.trim(),
+      email: email.trim(),
+      registrationDate: nowIso.slice(0, 10),
+      createdAt: nowIso,
+      // Payment is strictly Admin-Controlled
+      paymentStatus: 'Pending',
+      totalFee: 0,
+      tokenAmount: 0,
+      amountReceived: 0,
+      remainingBalance: 0,
+      paymentMethod: '',
+      transactionId: '',
+      paymentDate: '',
+    };
+
+    onRegister(newStudent);
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
+      <div className="w-full max-w-md p-6 sm:p-8 rounded-3xl bg-[#0D0D1A] border border-white/15 shadow-[0_0_60px_rgba(139,92,246,0.2)]">
+        <div className="flex items-center justify-between mb-6">
+          <div>
+            <h2 className="text-2xl font-extrabold text-white">Student Registration</h2>
+            <p className="text-xs text-zinc-400">Receive your unique Booking ID instantly</p>
+          </div>
+          <button onClick={onClose} className="p-2 rounded-xl bg-white/5 hover:bg-white/10 text-zinc-300">
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div>
+            <label className="block text-xs font-semibold text-zinc-300 mb-1">Full Name *</label>
+            <input
+              required
+              value={fullName}
+              onChange={(e) => setFullName(e.target.value)}
+              placeholder="Enter your full name"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-black/50 border border-white/15 text-sm text-white focus:outline-none focus:border-violet-500"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-zinc-300 mb-1">Phone Number (10 digits) *</label>
+            <input
+              required
+              type="tel"
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+              placeholder="9876543210"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-black/50 border border-white/15 text-sm text-white focus:outline-none focus:border-violet-500"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-zinc-300 mb-1">College Name (Optional)</label>
+            <input
+              value={college}
+              onChange={(e) => setCollege(e.target.value)}
+              placeholder="Your college or university"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-black/50 border border-white/15 text-sm text-white focus:outline-none focus:border-violet-500"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-zinc-300 mb-1">Email Address (Optional)</label>
+            <input
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="you@example.com"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-black/50 border border-white/15 text-sm text-white focus:outline-none focus:border-violet-500"
+            />
+          </div>
+
+          <div className="p-3 rounded-xl bg-violet-500/10 border border-violet-500/20 text-[11px] text-violet-200 leading-relaxed">
+            Initial payment status is automatically set to <strong>Pending</strong>. Payment verification and updates are handled solely by the event admin.
+          </div>
+
+          <button
+            type="submit"
+            className="w-full py-3.5 rounded-xl bg-gradient-to-r from-violet-600 via-purple-600 to-blue-600 hover:from-violet-500 hover:to-blue-500 text-white font-bold shadow-[0_0_25px_rgba(139,92,246,0.4)] transition-all"
+          >
+            Submit Registration
+          </button>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+// ==========================================
+// ADMIN-CONTROLLED PAYMENT MANAGEMENT MODAL
+// ==========================================
+function AdminPaymentModal({ student, onClose, onSave }) {
+  const [totalFee, setTotalFee] = useState(student.totalFee || 0);
+  const [tokenAmount, setTokenAmount] = useState(student.tokenAmount || 0);
+  const [amountReceived, setAmountReceived] = useState(student.amountReceived || 0);
+  const [paymentStatus, setPaymentStatus] = useState(student.paymentStatus || 'Pending');
+  const [paymentMethod, setPaymentMethod] = useState(student.paymentMethod || 'UPI');
+  const [transactionId, setTransactionId] = useState(student.transactionId || '');
+  const [paymentDate, setPaymentDate] = useState(student.paymentDate || new Date().toISOString().slice(0, 10));
+
+  const remainingBalance = Math.max((Number(totalFee) || 0) - (Number(amountReceived) || 0), 0);
+
+  const handleSave = () => {
+    onSave({
+      ...student,
+      totalFee: Number(totalFee) || 0,
+      tokenAmount: Number(tokenAmount) || 0,
+      amountReceived: Number(amountReceived) || 0,
+      remainingBalance,
+      paymentStatus,
+      paymentMethod,
+      transactionId: transactionId.trim(),
+      paymentDate,
+    });
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
+      <div className="w-full max-w-lg p-6 sm:p-8 rounded-3xl bg-[#0D0D1A] border border-white/15 shadow-2xl">
+        <div className="flex items-center justify-between mb-5">
+          <div>
+            <span className="font-mono text-xs text-violet-400 font-semibold">{student.bookingId}</span>
+            <h3 className="text-xl font-bold text-white">Manage Payment — {student.fullName}</h3>
+          </div>
+          <button onClick={onClose} className="p-2 rounded-xl bg-white/5 text-zinc-300">
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        <div className="space-y-4">
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="text-xs text-zinc-400">Payment Status</label>
+              <select
+                value={paymentStatus}
+                onChange={(e) => setPaymentStatus(e.target.value)}
+                className="w-full mt-1 px-3 py-2.5 rounded-xl bg-black/50 border border-white/15 text-sm text-white"
+              >
+                <option value="Pending">Pending</option>
+                <option value="Token Paid">Token Paid</option>
+                <option value="Partially Paid">Partially Paid</option>
+                <option value="Fully Paid">Fully Paid</option>
+              </select>
+            </div>
+            <div>
+              <label className="text-xs text-zinc-400">Payment Method</label>
+              <select
+                value={paymentMethod}
+                onChange={(e) => setPaymentMethod(e.target.value)}
+                className="w-full mt-1 px-3 py-2.5 rounded-xl bg-black/50 border border-white/15 text-sm text-white"
+              >
+                <option value="UPI">UPI</option>
+                <option value="Cash">Cash</option>
+                <option value="Bank Transfer">Bank Transfer</option>
+              </select>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="text-xs text-zinc-400">Total Event Fee (₹)</label>
+              <input
+                type="number"
+                min={0}
+                value={totalFee}
+                onChange={(e) => setTotalFee(e.target.value)}
+                className="w-full mt-1 px-3 py-2.5 rounded-xl bg-black/50 border border-white/15 text-sm text-white"
+              />
+            </div>
+            <div>
+              <label className="text-xs text-zinc-400">Token Amount (₹)</label>
+              <input
+                type="number"
+                min={0}
+                value={tokenAmount}
+                onChange={(e) => setTokenAmount(e.target.value)}
+                className="w-full mt-1 px-3 py-2.5 rounded-xl bg-black/50 border border-white/15 text-sm text-white"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="text-xs text-zinc-400">Amount Received (₹)</label>
+              <input
+                type="number"
+                min={0}
+                value={amountReceived}
+                onChange={(e) => setAmountReceived(e.target.value)}
+                className="w-full mt-1 px-3 py-2.5 rounded-xl bg-black/50 border border-white/15 text-sm text-white"
+              />
+            </div>
+            <div>
+              <label className="text-xs text-zinc-400">Remaining Balance</label>
+              <div className="mt-1 px-3 py-2.5 rounded-xl bg-white/5 border border-white/10 text-sm font-bold text-rose-400
