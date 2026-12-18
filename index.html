@@ -226,6 +226,20 @@ CREATE TABLE IF NOT EXISTS public.students (
   created_at TIMESTAMPTZ DEFAULT now()
 );
 
+ALTER TABLE public.students
+  ADD COLUMN IF NOT EXISTS college TEXT DEFAULT '',
+  ADD COLUMN IF NOT EXISTS email TEXT DEFAULT '',
+  ADD COLUMN IF NOT EXISTS registration_date DATE DEFAULT CURRENT_DATE,
+  ADD COLUMN IF NOT EXISTS total_fee NUMERIC DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS token_amount NUMERIC DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS amount_received NUMERIC DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS remaining_balance NUMERIC DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS payment_status TEXT NOT NULL DEFAULT 'Pending',
+  ADD COLUMN IF NOT EXISTS payment_method TEXT DEFAULT '',
+  ADD COLUMN IF NOT EXISTS transaction_id TEXT DEFAULT '',
+  ADD COLUMN IF NOT EXISTS payment_date DATE,
+  ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ DEFAULT now();
+
 ALTER TABLE public.admin_profiles ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.site_config ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.gallery ENABLE ROW LEVEL SECURITY;
@@ -285,7 +299,9 @@ GRANT USAGE ON SCHEMA public TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.get_live_registration_count() TO anon, authenticated;
 GRANT SELECT ON public.site_config, public.gallery, public.feedback TO anon, authenticated;
 GRANT INSERT ON public.feedback, public.students TO anon, authenticated;
-GRANT ALL ON public.site_config, public.gallery, public.feedback, public.students TO authenticated;`;
+GRANT ALL ON public.site_config, public.gallery, public.feedback, public.students TO authenticated;
+
+NOTIFY pgrst, 'reload schema';`;
 
     // ==========================================
     // APPLICATION STATE
@@ -865,7 +881,8 @@ GRANT ALL ON public.site_config, public.gallery, public.feedback, public.student
       const bookingId = generateBookingId();
       const nowDate = new Date().toISOString().slice(0, 10);
 
-      const { data, error } = await supabaseClient
+      // Avoid .select().single() for anon inserts so 403/RLS on SELECT never blocks registration
+      const { error } = await supabaseClient
         .from('students')
         .insert([{
           booking_id: bookingId,
@@ -875,9 +892,7 @@ GRANT ALL ON public.site_config, public.gallery, public.feedback, public.student
           email,
           registration_date: nowDate,
           payment_status: 'Pending',
-        }])
-        .select()
-        .single();
+        }]);
 
       if (error) {
         errorBox.textContent = error.code === '23505'
@@ -889,14 +904,14 @@ GRANT ALL ON public.site_config, public.gallery, public.feedback, public.student
       }
 
       const mapped = {
-        id: data.id,
-        bookingId: data.booking_id,
-        fullName: data.full_name,
-        phone: data.phone,
-        college: data.college || '',
-        email: data.email || '',
-        registrationDate: data.registration_date,
-        createdAt: data.created_at,
+        id: bookingId,
+        bookingId,
+        fullName,
+        phone: cleanedPhone,
+        college,
+        email,
+        registrationDate: nowDate,
+        createdAt: new Date().toISOString(),
         totalFee: 0, tokenAmount: 0, amountReceived: 0, remainingBalance: 0,
         paymentStatus: 'Pending', paymentMethod: '', transactionId: '', paymentDate: '',
       };
