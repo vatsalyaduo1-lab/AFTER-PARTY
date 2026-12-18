@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AFTER PARTY | Neon Edition 2026</title>
+  <title>AFTER PARTY | 2026</title>
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Google Font: Inter -->
@@ -12,7 +12,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
   <!-- Lucide Icons CDN -->
   <script src="https://unpkg.com/lucide@latest"></script>
-  <!-- Supabase Auth SDK -->
+  <!-- Supabase Auth & Database SDK -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script>
     tailwind.config = {
@@ -94,7 +94,7 @@
             AFTER PARTY
           </div>
           <div id="nav-brand-tagline" class="text-[10px] tracking-[0.22em] text-violet-400 uppercase font-semibold -mt-0.5">
-            Neon Edition 2026
+            2026
           </div>
         </div>
       </button>
@@ -133,7 +133,7 @@
     // ==========================================
     const DEFAULT_SITE_CONFIG = {
       brandName: 'AFTER PARTY',
-      tagline: 'Neon Edition 2026',
+      tagline: '2026',
       liveBadgeText: 'Live Registration Open • Official Portal',
       heroLine1: "THE NIGHT DOESN'T",
       heroLine2: 'END HERE.',
@@ -162,10 +162,8 @@
 VITE_SUPABASE_URL=https://drwbdaenxebstlueykpd.supabase.co
 VITE_SUPABASE_ANON_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRyd2JkYWVueGVic3RsdWV5a3BkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc1NzY1NzgsImV4cCI6MjExMzE1MjU3OH0.w3MOjT3oKJxZ0GEbYBQT3ntc4lNPOZpiFnMFfEGSMGM
 
-    # NEVER expose SUPABASE_SERVICE_ROLE_KEY in frontend code!`;
+# NEVER expose SUPABASE_SERVICE_ROLE_KEY in frontend code!`;
 
-    // Supabase client: the anon/publishable key is intended for browser use.
-    // Access is protected by Supabase Auth + RLS, never by a frontend password.
     const SUPABASE_URL = 'https://drwbdaenxebstlueykpd.supabase.co';
     const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRyd2JkYWVueGVic3RsdWV5a3BkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc1NzY1NzgsImV4cCI6MjExMzE1MjU3OH0.w3MOjT3oKJxZ0GEbYBQT3ntc4lNPOZpiFnMFfEGSMGM';
     const supabaseClient = (window.supabase && typeof window.supabase.createClient === 'function')
@@ -178,7 +176,7 @@ VITE_SUPABASE_ANON_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFz
       }
     }
 
-    const SUPABASE_SQL_SCHEMA = `-- AURA AFTER - Production Supabase PostgreSQL Schema, RLS & Realtime
+    const SUPABASE_SQL_SCHEMA = `-- AFTER PARTY - Production Supabase PostgreSQL Schema, RLS & Realtime
 CREATE TABLE IF NOT EXISTS public.admin_profiles (
   id UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
   email TEXT UNIQUE NOT NULL,
@@ -186,34 +184,69 @@ CREATE TABLE IF NOT EXISTS public.admin_profiles (
   created_at TIMESTAMPTZ DEFAULT now()
 );
 
+CREATE TABLE IF NOT EXISTS public.site_config (
+  id INTEGER PRIMARY KEY DEFAULT 1 CHECK (id = 1),
+  config JSONB NOT NULL,
+  updated_at TIMESTAMPTZ DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS public.gallery (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  url TEXT NOT NULL,
+  caption TEXT NOT NULL,
+  event_name TEXT NOT NULL,
+  created_at TIMESTAMPTZ DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS public.feedback (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  student_name TEXT NOT NULL,
+  rating INTEGER NOT NULL CHECK (rating >= 1 AND rating <= 5),
+  comment TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'Pending' CHECK (status IN ('Pending', 'Approved', 'Rejected')),
+  created_at TIMESTAMPTZ DEFAULT now()
+);
+
 ALTER TABLE public.admin_profiles ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.site_config ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.gallery ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.feedback ENABLE ROW LEVEL SECURITY;
+
 DROP POLICY IF EXISTS "Admins can read their own profile" ON public.admin_profiles;
 CREATE POLICY "Admins can read their own profile"
   ON public.admin_profiles FOR SELECT TO authenticated
   USING (id = auth.uid());
 
-CREATE TABLE IF NOT EXISTS public.students (
-  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  booking_id TEXT UNIQUE NOT NULL,
-  full_name TEXT NOT NULL,
-  phone TEXT UNIQUE NOT NULL,
-  college TEXT,
-  email TEXT,
-  registration_date TIMESTAMPTZ DEFAULT now()
-);
+DROP POLICY IF EXISTS "Public read site_config" ON public.site_config;
+CREATE POLICY "Public read site_config" ON public.site_config FOR SELECT USING (true);
 
-CREATE TABLE IF NOT EXISTS public.payments (
-  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  student_id UUID UNIQUE NOT NULL REFERENCES public.students(id) ON DELETE CASCADE,
-  total_fee NUMERIC(10,2) NOT NULL DEFAULT 0,
-  token_amount NUMERIC(10,2) NOT NULL DEFAULT 0,
-  amount_received NUMERIC(10,2) NOT NULL DEFAULT 0,
-  remaining_balance NUMERIC(10,2) GENERATED ALWAYS AS (GREATEST(total_fee - amount_received, 0)) STORED,
-  payment_method TEXT CHECK (payment_method IN ('UPI', 'Cash', 'Bank Transfer')),
-  transaction_id TEXT,
-  payment_date DATE,
-  payment_status TEXT NOT NULL DEFAULT 'Pending' CHECK (payment_status IN ('Pending', 'Token Paid', 'Partially Paid', 'Fully Paid'))
-);`;
+DROP POLICY IF EXISTS "Public read gallery" ON public.gallery;
+CREATE POLICY "Public read gallery" ON public.gallery FOR SELECT USING (true);
+
+DROP POLICY IF EXISTS "Public read approved feedback" ON public.feedback;
+CREATE POLICY "Public read approved feedback" ON public.feedback FOR SELECT USING (status = 'Approved');
+
+DROP POLICY IF EXISTS "Public submit feedback" ON public.feedback;
+CREATE POLICY "Public submit feedback" ON public.feedback FOR INSERT WITH CHECK (status = 'Pending');
+
+DROP POLICY IF EXISTS "Admin manage site_config" ON public.site_config;
+CREATE POLICY "Admin manage site_config" ON public.site_config FOR ALL TO authenticated
+  USING (EXISTS (SELECT 1 FROM public.admin_profiles WHERE id = auth.uid()))
+  WITH CHECK (EXISTS (SELECT 1 FROM public.admin_profiles WHERE id = auth.uid()));
+
+DROP POLICY IF EXISTS "Admin manage gallery" ON public.gallery;
+CREATE POLICY "Admin manage gallery" ON public.gallery FOR ALL TO authenticated
+  USING (EXISTS (SELECT 1 FROM public.admin_profiles WHERE id = auth.uid()))
+  WITH CHECK (EXISTS (SELECT 1 FROM public.admin_profiles WHERE id = auth.uid()));
+
+DROP POLICY IF EXISTS "Admin manage feedback" ON public.feedback;
+CREATE POLICY "Admin manage feedback" ON public.feedback FOR ALL TO authenticated
+  USING (EXISTS (SELECT 1 FROM public.admin_profiles WHERE id = auth.uid()))
+  WITH CHECK (EXISTS (SELECT 1 FROM public.admin_profiles WHERE id = auth.uid()));
+
+GRANT SELECT ON public.site_config, public.gallery, public.feedback TO anon, authenticated;
+GRANT INSERT ON public.feedback TO anon, authenticated;
+GRANT ALL ON public.site_config, public.gallery, public.feedback TO authenticated;`;
 
     // ==========================================
     // APPLICATION STATE
@@ -244,8 +277,6 @@ CREATE TABLE IF NOT EXISTS public.payments (
       }
     };
 
-
-
     const state = {
       activeView: 'home',
       adminTab: 'overview',
@@ -270,6 +301,83 @@ CREATE TABLE IF NOT EXISTS public.payments (
     };
 
     let countdownInterval = null;
+    let realtimeChannel = null;
+
+    // ==========================================
+    // SUPABASE GLOBAL SYNC
+    // ==========================================
+    async function loadGlobalDataFromSupabase() {
+      if (!supabaseClient) return;
+      try {
+        // 1. Site Config (Global across all devices)
+        const { data: cfgRow, error: cfgErr } = await supabaseClient
+          .from('site_config')
+          .select('config')
+          .eq('id', 1)
+          .maybeSingle();
+        if (!cfgErr && cfgRow && cfgRow.config) {
+          state.siteConfig = { ...DEFAULT_SITE_CONFIG, ...cfgRow.config };
+          saveStorage(STORAGE_KEYS.siteConfig, state.siteConfig);
+        }
+
+        // 2. Gallery
+        const { data: galRows, error: galErr } = await supabaseClient
+          .from('gallery')
+          .select('*')
+          .order('created_at', { ascending: false });
+        if (!galErr && Array.isArray(galRows)) {
+          state.gallery = galRows.map((g) => ({
+            id: g.id,
+            url: g.url,
+            caption: g.caption,
+            eventName: g.event_name,
+            createdAt: g.created_at,
+          }));
+          saveStorage(STORAGE_KEYS.gallery, state.gallery);
+        }
+
+        // 3. Feedback (Admins see all; public sees Approved via RLS)
+        const { data: fbRows, error: fbErr } = await supabaseClient
+          .from('feedback')
+          .select('*')
+          .order('created_at', { ascending: false });
+        if (!fbErr && Array.isArray(fbRows)) {
+          state.feedbacks = fbRows.map((f) => ({
+            id: f.id,
+            studentName: f.student_name,
+            rating: f.rating,
+            comment: f.comment,
+            status: f.status,
+            createdAt: f.created_at,
+          }));
+          saveStorage(STORAGE_KEYS.feedback, state.feedbacks);
+        }
+
+        render();
+      } catch (err) {
+        console.error('Supabase sync error:', err);
+      }
+    }
+
+    function subscribeRealtime() {
+      if (!supabaseClient || realtimeChannel) return;
+      try {
+        realtimeChannel = supabaseClient
+          .channel('after-party-global')
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'site_config' }, () => {
+            loadGlobalDataFromSupabase();
+          })
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'gallery' }, () => {
+            loadGlobalDataFromSupabase();
+          })
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'feedback' }, () => {
+            loadGlobalDataFromSupabase();
+          })
+          .subscribe();
+      } catch (err) {
+        console.error('Realtime subscription failed:', err);
+      }
+    }
 
     // ==========================================
     // UTILITY HELPERS
@@ -423,6 +531,7 @@ CREATE TABLE IF NOT EXISTS public.payments (
       state.isAdminAuth = false;
       state.adminEmail = '';
       state.activeView = 'home';
+      await loadGlobalDataFromSupabase();
       render();
       showToast('Logged out securely.', 'info');
     }
@@ -444,7 +553,7 @@ CREATE TABLE IF NOT EXISTS public.payments (
             </button>`
           )
           .join('');
-        window.lucide.createIcons();
+        refreshIcons();
       }
     }
 
@@ -523,10 +632,9 @@ CREATE TABLE IF NOT EXISTS public.payments (
       btn.textContent = 'Signing in...';
       try {
         if (!supabaseClient) throw new Error('Supabase library did not load. Check your internet connection and refresh the page.');
-      const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
+        const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
         if (error) throw error;
 
-        // Only users explicitly registered in admin_profiles can open the dashboard.
         const { data: profile, error: profileError } = await supabaseClient
           .from('admin_profiles')
           .select('role,email')
@@ -542,6 +650,7 @@ CREATE TABLE IF NOT EXISTS public.payments (
         state.isAdminAuth = true;
         state.adminEmail = data.user.email || email;
         state.activeView = 'admin-dashboard';
+        await loadGlobalDataFromSupabase();
         render();
         showToast(`Welcome back to ${state.siteConfig.brandName} Admin!`, 'success');
       } catch (error) {
@@ -549,7 +658,7 @@ CREATE TABLE IF NOT EXISTS public.payments (
         errorBox.classList.remove('hidden');
         showToast(errorBox.textContent, 'error');
         btn.disabled = false;
-        btn.textContent = 'Sign In to Dashboard';
+        btn.textContent = 'Sign In';
       }
     }
 
@@ -559,7 +668,10 @@ CREATE TABLE IF NOT EXISTS public.payments (
       const currentPass = document.getElementById('sec-current-pass').value;
       const newPass = document.getElementById('sec-new-pass').value;
       const confirmPass = document.getElementById('sec-confirm-pass').value;
-      if (!supabaseClient) throw new Error('Supabase library did not load. Check your internet connection and refresh the page.');
+      if (!supabaseClient) {
+        showToast('Supabase library did not load.', 'error');
+        return;
+      }
       const user = (await supabaseClient.auth.getUser()).data.user;
       if (!user?.email) {
         showToast('Session expired. Please sign in again.', 'error');
@@ -579,7 +691,6 @@ CREATE TABLE IF NOT EXISTS public.payments (
         return;
       }
       try {
-        // Re-authenticate before changing account credentials.
         const { error: verifyError } = await supabaseClient.auth.signInWithPassword({ email: user.email, password: currentPass });
         if (verifyError) throw new Error('Current password is incorrect.');
 
@@ -604,11 +715,11 @@ CREATE TABLE IF NOT EXISTS public.payments (
       }
     }
 
-    function handleSaveSiteSettings(e) {
+    async function handleSaveSiteSettings(e) {
       e.preventDefault();
       const updated = {
         brandName: document.getElementById('cfg-brandName').value.trim() || DEFAULT_SITE_CONFIG.brandName,
-        tagline: document.getElementById('cfg-tagline').value.trim() || DEFAULT_SITE_CONFIG.tagline,
+        tagline: document.getElementById('cfg-tagline').value.trim(),
         liveBadgeText: document.getElementById('cfg-liveBadgeText').value.trim() || DEFAULT_SITE_CONFIG.liveBadgeText,
         heroLine1: document.getElementById('cfg-heroLine1').value.trim() || DEFAULT_SITE_CONFIG.heroLine1,
         heroLine2: document.getElementById('cfg-heroLine2').value.trim() || DEFAULT_SITE_CONFIG.heroLine2,
@@ -627,15 +738,35 @@ CREATE TABLE IF NOT EXISTS public.payments (
       };
       state.siteConfig = updated;
       saveStorage(STORAGE_KEYS.siteConfig, updated);
+
+      if (supabaseClient) {
+        const { error } = await supabaseClient
+          .from('site_config')
+          .upsert({ id: 1, config: updated, updated_at: new Date().toISOString() });
+        if (error) {
+          showToast('Cloud save failed: ' + error.message, 'error');
+          return;
+        }
+      }
+
       render();
-      showToast('Site settings saved! Front page updated live.', 'success');
+      showToast('Site settings saved live for everyone!', 'success');
     }
 
-    function handleResetSiteSettings() {
+    async function handleResetSiteSettings() {
       state.siteConfig = { ...DEFAULT_SITE_CONFIG };
       saveStorage(STORAGE_KEYS.siteConfig, state.siteConfig);
+      if (supabaseClient) {
+        const { error } = await supabaseClient
+          .from('site_config')
+          .upsert({ id: 1, config: state.siteConfig, updated_at: new Date().toISOString() });
+        if (error) {
+          showToast('Cloud reset failed: ' + error.message, 'error');
+          return;
+        }
+      }
       render();
-      showToast('Site settings reset to defaults.', 'info');
+      showToast('Site settings reset to defaults for everyone.', 'info');
     }
 
     function handleRegisterSubmit(e) {
@@ -686,22 +817,39 @@ CREATE TABLE IF NOT EXISTS public.payments (
       showToast(`Registered! Booking ID: ${newStudent.bookingId}`, 'success');
     }
 
-    function handleFeedbackSubmit(e) {
+    async function handleFeedbackSubmit(e) {
       e.preventDefault();
       const studentName = document.getElementById('fb-name').value.trim();
       const comment = document.getElementById('fb-comment').value.trim();
       if (!studentName || !comment) return;
 
-      const newFb = {
-        id: generateId(),
-        studentName,
-        rating: state.feedbackRating,
-        comment,
-        status: 'Pending',
-        createdAt: new Date().toISOString(),
-      };
-      state.feedbacks = [newFb, ...state.feedbacks];
-      saveStorage(STORAGE_KEYS.feedback, state.feedbacks);
+      if (supabaseClient) {
+        const { error } = await supabaseClient
+          .from('feedback')
+          .insert({
+            student_name: studentName,
+            rating: state.feedbackRating,
+            comment,
+            status: 'Pending',
+          });
+        if (error) {
+          showToast('Could not submit feedback: ' + error.message, 'error');
+          return;
+        }
+        await loadGlobalDataFromSupabase();
+      } else {
+        const newFb = {
+          id: generateId(),
+          studentName,
+          rating: state.feedbackRating,
+          comment,
+          status: 'Pending',
+          createdAt: new Date().toISOString(),
+        };
+        state.feedbacks = [newFb, ...state.feedbacks];
+        saveStorage(STORAGE_KEYS.feedback, state.feedbacks);
+      }
+
       state.feedbackRating = 5;
       e.target.reset();
       setFeedbackRating(5);
@@ -748,40 +896,79 @@ CREATE TABLE IF NOT EXISTS public.payments (
       showToast('Student record deleted.', 'info');
     }
 
-    function handleAddPhoto(e) {
+    async function handleAddPhoto(e) {
       e.preventDefault();
       const url = document.getElementById('gallery-url').value.trim();
       const caption = document.getElementById('gallery-caption').value.trim();
-      const eventName = document.getElementById('gallery-event').value.trim() || state.siteConfig.tagline;
+      const eventName = document.getElementById('gallery-event').value.trim() || state.siteConfig.brandName;
       if (!url || !caption) return;
 
-      const photo = { id: generateId(), url, caption, eventName, createdAt: new Date().toISOString() };
-      state.gallery = [photo, ...state.gallery];
-      saveStorage(STORAGE_KEYS.gallery, state.gallery);
-      render();
-      showToast('Photo added to public gallery.', 'success');
+      if (supabaseClient) {
+        const { error } = await supabaseClient
+          .from('gallery')
+          .insert({ url, caption, event_name: eventName });
+        if (error) {
+          showToast('Could not save photo: ' + error.message, 'error');
+          return;
+        }
+        await loadGlobalDataFromSupabase();
+      } else {
+        const photo = { id: generateId(), url, caption, eventName, createdAt: new Date().toISOString() };
+        state.gallery = [photo, ...state.gallery];
+        saveStorage(STORAGE_KEYS.gallery, state.gallery);
+        render();
+      }
+      showToast('Photo added live to public gallery!', 'success');
     }
 
-    function confirmDeletePhoto() {
+    async function confirmDeletePhoto() {
       if (!state.selectedPhoto) return;
-      state.gallery = state.gallery.filter((g) => g.id !== state.selectedPhoto.id);
-      saveStorage(STORAGE_KEYS.gallery, state.gallery);
+      const photoId = state.selectedPhoto.id;
+      if (supabaseClient) {
+        const { error } = await supabaseClient.from('gallery').delete().eq('id', photoId);
+        if (error) {
+          showToast('Could not delete photo: ' + error.message, 'error');
+          return;
+        }
+        await loadGlobalDataFromSupabase();
+      } else {
+        state.gallery = state.gallery.filter((g) => g.id !== photoId);
+        saveStorage(STORAGE_KEYS.gallery, state.gallery);
+      }
       closeModal();
       render();
       showToast('Photo removed from gallery.', 'info');
     }
 
-    function updateFeedbackStatus(id, status) {
-      state.feedbacks = state.feedbacks.map((f) => (f.id === id ? { ...f, status } : f));
-      saveStorage(STORAGE_KEYS.feedback, state.feedbacks);
-      render();
+    async function updateFeedbackStatus(id, status) {
+      if (supabaseClient) {
+        const { error } = await supabaseClient.from('feedback').update({ status }).eq('id', id);
+        if (error) {
+          showToast('Could not update feedback: ' + error.message, 'error');
+          return;
+        }
+        await loadGlobalDataFromSupabase();
+      } else {
+        state.feedbacks = state.feedbacks.map((f) => (f.id === id ? { ...f, status } : f));
+        saveStorage(STORAGE_KEYS.feedback, state.feedbacks);
+        render();
+      }
       showToast(`Feedback ${status.toLowerCase()}.`, status === 'Approved' ? 'success' : 'info');
     }
 
-    function deleteFeedback(id) {
-      state.feedbacks = state.feedbacks.filter((f) => f.id !== id);
-      saveStorage(STORAGE_KEYS.feedback, state.feedbacks);
-      render();
+    async function deleteFeedback(id) {
+      if (supabaseClient) {
+        const { error } = await supabaseClient.from('feedback').delete().eq('id', id);
+        if (error) {
+          showToast('Could not delete feedback: ' + error.message, 'error');
+          return;
+        }
+        await loadGlobalDataFromSupabase();
+      } else {
+        state.feedbacks = state.feedbacks.filter((f) => f.id !== id);
+        saveStorage(STORAGE_KEYS.feedback, state.feedbacks);
+        render();
+      }
       showToast('Feedback deleted.', 'info');
     }
 
@@ -841,9 +1028,11 @@ CREATE TABLE IF NOT EXISTS public.payments (
     // ==========================================
     function renderHeader() {
       const cfg = state.siteConfig;
-      document.title = `${cfg.brandName} | ${cfg.tagline}`;
+      document.title = cfg.tagline ? `${cfg.brandName} | ${cfg.tagline}` : cfg.brandName;
       document.getElementById('nav-brand-name').textContent = cfg.brandName;
-      document.getElementById('nav-brand-tagline').textContent = cfg.tagline;
+      const taglineEl = document.getElementById('nav-brand-tagline');
+      taglineEl.textContent = cfg.tagline || '';
+      taglineEl.style.display = cfg.tagline ? 'block' : 'none';
 
       const desktopAuth = document.getElementById('desktop-auth-actions');
       if (state.isAdminAuth) {
@@ -999,15 +1188,15 @@ CREATE TABLE IF NOT EXISTS public.payments (
                 <div class="w-12 h-12 rounded-2xl bg-fuchsia-500/15 border border-fuchsia-500/30 flex items-center justify-center mb-4">
                   <i data-lucide="music" class="w-6 h-6 text-fuchsia-400"></i>
                 </div>
-                <h3 class="text-lg font-bold text-white mb-1.5">Live DJ & Techno</h3>
-                <p class="text-sm text-zinc-400 leading-relaxed">High-energy Bollywood, EDM & Techno sets till sunrise with concert-grade sound.</p>
+                <h3 class="text-lg font-bold text-white mb-1.5">Live DJ &amp; Techno</h3>
+                <p class="text-sm text-zinc-400 leading-relaxed">High-energy Bollywood, EDM &amp; Techno sets till sunrise with concert-grade sound.</p>
               </div>
               <div class="glass-card p-6 rounded-3xl transition-all hover:-translate-y-1">
                 <div class="w-12 h-12 rounded-2xl bg-violet-500/15 border border-violet-500/30 flex items-center justify-center mb-4">
                   <i data-lucide="sparkles" class="w-6 h-6 text-violet-400"></i>
                 </div>
-                <h3 class="text-lg font-bold text-white mb-1.5">Neon Rooftop Vibe</h3>
-                <p class="text-sm text-zinc-400 leading-relaxed">UV lights, lasers, fog machines & a dedicated neon photo booth under the Bhopal skyline.</p>
+                <h3 class="text-lg font-bold text-white mb-1.5">Rooftop Vibe</h3>
+                <p class="text-sm text-zinc-400 leading-relaxed">UV lights, lasers, fog machines &amp; a dedicated photo booth under the Bhopal skyline.</p>
               </div>
               <div class="glass-card p-6 rounded-3xl transition-all hover:-translate-y-1">
                 <div class="w-12 h-12 rounded-2xl bg-blue-500/15 border border-blue-500/30 flex items-center justify-center mb-4">
@@ -1020,7 +1209,7 @@ CREATE TABLE IF NOT EXISTS public.payments (
                 <div class="w-12 h-12 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center mb-4">
                   <i data-lucide="camera" class="w-6 h-6 text-emerald-400"></i>
                 </div>
-                <h3 class="text-lg font-bold text-white mb-1.5">Aftermovie & Photos</h3>
+                <h3 class="text-lg font-bold text-white mb-1.5">Aftermovie &amp; Photos</h3>
                 <p class="text-sm text-zinc-400 leading-relaxed">Professional photographers covering the night—all memories uploaded live to our Gallery.</p>
               </div>
             </div>
@@ -1300,9 +1489,9 @@ CREATE TABLE IF NOT EXISTS public.payments (
                 <div>
                   <h2 class="text-xl font-bold text-white flex items-center gap-2">
                     <i data-lucide="sliders-horizontal" class="w-5 h-5 text-violet-400"></i>
-                    Live Front-Page Editor
+                    Live Front-Page Editor (Global Cloud Sync)
                   </h2>
-                  <p class="text-xs text-zinc-400 mt-1">Changes update the Navbar, Hero, Countdown, Gallery, and Footer immediately.</p>
+                  <p class="text-xs text-zinc-400 mt-1">Saves directly to Supabase so every visitor on every device sees your changes live.</p>
                 </div>
                 <button type="button" onclick="setView('home')" class="px-4 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 text-xs font-semibold text-violet-200 flex items-center gap-2 shrink-0">
                   <i data-lucide="external-link" class="w-3.5 h-3.5"></i> Preview Homepage
@@ -1315,7 +1504,7 @@ CREATE TABLE IF NOT EXISTS public.payments (
                   <input id="cfg-brandName" type="text" value="${escapeHtml(cfg.brandName)}" class="w-full px-4 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-sm focus:outline-none focus:border-violet-500" />
                 </div>
                 <div>
-                  <label class="block text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-1.5">Tagline</label>
+                  <label class="block text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-1.5">Tagline (leave blank to hide)</label>
                   <input id="cfg-tagline" type="text" value="${escapeHtml(cfg.tagline)}" class="w-full px-4 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-sm focus:outline-none focus:border-violet-500" />
                 </div>
                 <div class="md:col-span-2">
@@ -1391,7 +1580,7 @@ CREATE TABLE IF NOT EXISTS public.payments (
                   <i data-lucide="rotate-ccw" class="w-4 h-4"></i> Reset to Default
                 </button>
                 <button type="submit" class="w-full sm:w-auto px-6 py-3 rounded-xl bg-gradient-to-r from-violet-600 to-blue-600 hover:from-violet-500 hover:to-blue-500 text-white text-sm font-bold shadow-[0_0_25px_rgba(139,92,246,0.35)] flex items-center justify-center gap-2">
-                  <i data-lucide="save" class="w-4 h-4"></i> Save Changes
+                  <i data-lucide="save" class="w-4 h-4"></i> Save Changes Globally
                 </button>
               </div>
             </form>
@@ -1411,7 +1600,7 @@ CREATE TABLE IF NOT EXISTS public.payments (
               </div>
               <div>
                 <label class="text-xs text-zinc-400">Event Name</label>
-                <input id="gallery-event" type="text" value="${escapeHtml(state.siteConfig.tagline)}" class="w-full mt-1 px-4 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-sm focus:outline-none focus:border-violet-500" />
+                <input id="gallery-event" type="text" value="${escapeHtml(state.siteConfig.brandName)}" class="w-full mt-1 px-4 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-sm focus:outline-none focus:border-violet-500" />
               </div>
               <button type="submit" class="py-2.5 px-4 rounded-xl bg-violet-600 hover:bg-violet-500 text-white font-semibold text-sm flex items-center justify-center gap-2">
                 <i data-lucide="upload" class="w-4 h-4"></i> Add Photo
@@ -1807,9 +1996,11 @@ CREATE TABLE IF NOT EXISTS public.payments (
     window.addEventListener('DOMContentLoaded', async () => {
       render();
       if (!supabaseClient) {
-        console.error('Supabase SDK failed to load. Public website is shown, but admin login needs internet access.');
+        console.error('Supabase SDK failed to load. Public website is shown, but admin login and cloud sync need internet access.');
         return;
       }
+      await loadGlobalDataFromSupabase();
+      subscribeRealtime();
       try {
         const { data: { user } } = await supabaseClient.auth.getUser();
         if (user) {
@@ -1818,6 +2009,7 @@ CREATE TABLE IF NOT EXISTS public.payments (
             state.isAdminAuth = true;
             state.adminEmail = user.email || '';
             state.activeView = 'admin-dashboard';
+            await loadGlobalDataFromSupabase();
             render();
           } else {
             if (supabaseClient) await supabaseClient.auth.signOut();
