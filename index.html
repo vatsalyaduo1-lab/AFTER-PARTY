@@ -1,1769 +1,1959 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="robots" content="noindex, nofollow">
-<title>Vatsalya Public School — Student Portal &amp; MALANG ’26</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-<script>
-  (function () {
-    try {
-      var pref = localStorage.getItem('vps-student-theme') || 'system';
-      var isDark = pref === 'dark' || (pref === 'system' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
-      document.documentElement.setAttribute('data-theme', isDark ? 'dark' : 'light');
-    } catch (_) {}
-  })();
-</script>
-<style>
-  :root{
-    --bg:#F8FAFC; --card:#FFFFFF; --surface-soft:#FBFCFD; --border:#E2E8F0; --border-strong:#CBD5E1;
-    --text:#0F172A; --muted:#64748B; --subtle:#94A3B8; --hover:#F1F5F9;
-    --topbar-bg:rgba(255,255,255,.92);
-    --accent:#1E293B; --accent-hover:#0F172A; --blue:#2563EB; --blue-bg:#EFF6FF; --blue-text:#1D4ED8; --blue-border:#BFDBFE;
-    --selected-text:#1E3A8A;
-    --green:#15803D; --green-bg:#F0FDF4; --green-border:#BBF7D0;
-    --red:#B91C1C; --red-bg:#FEF2F2; --red-border:#FECACA;
-    --amber:#B45309; --amber-bg:#FFFBEB; --amber-border:#FDE68A;
-    --radius:10px; --radius-sm:7px;
-    --shadow:0 1px 2px rgba(15,23,42,.04);
-    --shadow-lg:0 20px 40px -16px rgba(15,23,42,.28);
-    --font:'Inter',ui-sans-serif,system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;
-    --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
-  }
-  :root[data-theme="dark"]{
-    --bg:#0B1120; --card:#111827; --surface-soft:#0F172A; --border:#243044; --border-strong:#334155;
-    --text:#F1F5F9; --muted:#94A3B8; --subtle:#64748B; --hover:#1E293B;
-    --topbar-bg:rgba(17,24,39,.92);
-    --accent:#3B82F6; --accent-hover:#2563EB; --blue:#60A5FA; --blue-bg:rgba(59,130,246,.14); --blue-text:#93C5FD; --blue-border:rgba(96,165,250,.35);
-    --selected-text:#DBEAFE;
-    --green:#4ADE80; --green-bg:rgba(34,197,94,.14); --green-border:rgba(74,222,128,.35);
-    --red:#F87171; --red-bg:rgba(239,68,68,.14); --red-border:rgba(248,113,113,.35);
-    --amber:#FBBF24; --amber-bg:rgba(245,158,11,.14); --amber-border:rgba(251,191,36,.35);
-    --shadow:0 1px 2px rgba(0,0,0,.35);
-    --shadow-lg:0 24px 48px -16px rgba(0,0,0,.65);
-  }
-  *{box-sizing:border-box}
-  html,body{margin:0;padding:0}
-  body{font-family:var(--font);background:var(--bg);color:var(--text);font-size:14px;line-height:1.5;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;transition:background .18s ease,color .18s ease}
-  body.modal-open{overflow:hidden}
-  [hidden]{display:none !important}
-  h1,h2,h3,h4{margin:0;font-weight:600;letter-spacing:-.01em}
-  p{margin:0}
-  .muted{color:var(--muted)}
-  .mono{font-family:var(--mono);font-size:13px}
-  .right{text-align:right}
-  .spacer{flex:1}
-  .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
-  .stack{display:flex;flex-direction:column;gap:14px}
-
-  /* Buttons */
-  .btn{appearance:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;height:36px;padding:0 14px;border-radius:var(--radius-sm);border:1px solid var(--border);background:var(--card);color:var(--text);font:500 13.5px/1 var(--font);cursor:pointer;white-space:nowrap;transition:background .15s,border-color .15s,color .15s,box-shadow .15s}
-  .btn:hover{background:var(--hover);border-color:var(--border-strong)}
-  .btn:focus-visible,.input:focus-visible{outline:none;box-shadow:0 0 0 3px rgba(37,99,235,.22);border-color:var(--blue)}
-  .btn:disabled{opacity:.55;cursor:not-allowed}
-  .btn-primary{background:var(--accent);border-color:var(--accent);color:#fff}
-  .btn-primary:hover{background:var(--accent-hover);border-color:var(--accent-hover)}
-  .btn-green{background:#15803D;border-color:#15803D;color:#fff}
-  .btn-green:hover{background:#166534;border-color:#166534}
-  .btn-blue{background:var(--blue-bg);border-color:var(--blue-border);color:var(--blue-text)}
-  .btn-blue:hover{filter:brightness(0.96)}
-  .btn-danger{color:var(--red)}
-  .btn-danger:hover{background:var(--red-bg);border-color:var(--red-border)}
-  .btn-sm{height:30px;padding:0 10px;font-size:12.5px}
-  .btn-block{width:100%}
-  .spinner{width:14px;height:14px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;display:inline-block;animation:spin .7s linear infinite;flex:none}
-  @keyframes spin{to{transform:rotate(360deg)}}
-
-  /* Forms */
-  .field{display:flex;flex-direction:column;gap:6px;min-width:0}
-  .field > label{font-size:12.5px;font-weight:500;color:var(--text)}
-  .input{width:100%;height:38px;padding:0 12px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--card);color:var(--text);font:400 14px var(--font);transition:border-color .15s,box-shadow .15s}
-  .input::placeholder{color:var(--subtle)}
-  select.input{cursor:pointer}
-  .hint{font-size:12px;color:var(--muted)}
-
-  .seg{display:flex;padding:3px;background:var(--hover);border:1px solid var(--border);border-radius:9px;gap:2px}
-  .seg button{flex:1;appearance:none;border:0;background:transparent;padding:8px 10px;border-radius:6px;font:500 13px var(--font);color:var(--muted);cursor:pointer;transition:all .15s}
-  .seg button.active{background:var(--card);color:var(--text);box-shadow:0 1px 2px rgba(15,23,42,.12),0 0 0 1px var(--border)}
-
-  /* Alerts & badges */
-  .alert{padding:10px 12px;border-radius:var(--radius-sm);font-size:13px;border:1px solid;display:flex;gap:8px;align-items:flex-start;line-height:1.45}
-  .alert-error{background:var(--red-bg);border-color:var(--red-border);color:var(--red)}
-  .alert-success{background:var(--green-bg);border-color:var(--green-border);color:var(--green)}
-  .alert-info{background:var(--blue-bg);border-color:var(--blue-border);color:var(--blue-text)}
-  .alert-warn{background:var(--amber-bg);border-color:var(--amber-border);color:var(--amber)}
-  .badge{display:inline-flex;align-items:center;gap:5px;height:22px;padding:0 8px;border-radius:999px;font-size:11.5px;font-weight:500;border:1px solid var(--border);background:var(--card);color:var(--muted);white-space:nowrap}
-  .badge-green{background:var(--green-bg);border-color:var(--green-border);color:var(--green)}
-  .badge-red{background:var(--red-bg);border-color:var(--red-border);color:var(--red)}
-  .badge-amber{background:var(--amber-bg);border-color:var(--amber-border);color:var(--amber)}
-  .badge-blue{background:var(--blue-bg);border-color:var(--blue-border);color:var(--blue-text)}
-  .badge-gray{background:var(--hover);color:var(--muted)}
-  .badge-dot::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
-
-  /* Layout */
-  .topbar{position:sticky;top:0;z-index:30;background:var(--topbar-bg);backdrop-filter:saturate(180%) blur(10px);border-bottom:1px solid var(--border)}
-  .topbar-inner{max-width:1080px;margin:0 auto;padding:0 20px;height:60px;display:flex;align-items:center;gap:10px}
-  .brand{display:flex;align-items:center;gap:11px;min-width:0}
-  .brand-mark{width:34px;height:34px;border-radius:9px;background:var(--accent);color:#fff;display:grid;place-items:center;font-weight:700;font-size:15px;flex:none}
-  .brand-name{font-weight:600;font-size:14.5px;white-space:nowrap}
-  .brand-sub{font-size:12px;color:var(--muted);white-space:nowrap}
-  .stu-pill{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--text);background:var(--hover);border:1px solid var(--border);padding:4px 10px;border-radius:999px;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .tabs-wrap{border-top:1px solid var(--border);background:var(--card)}
-  .tabs{max-width:1080px;margin:0 auto;padding:0 14px;display:flex;gap:2px;overflow-x:auto}
-  .tab{appearance:none;border:0;background:transparent;padding:12px 14px 11px;font:500 13.5px var(--font);color:var(--muted);cursor:pointer;border-bottom:2px solid transparent;white-space:nowrap;transition:color .15s,border-color .15s}
-  .tab:hover{color:var(--text)}
-  .tab.active{color:var(--text);border-bottom-color:var(--accent)}
-
-  main{max-width:1080px;margin:0 auto;padding:24px 20px 80px}
-  .page-head{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:18px}
-  .page-title{font-size:22px;font-weight:600;letter-spacing:-.02em}
-  .page-desc{color:var(--muted);margin-top:3px;font-size:13.5px}
-  .card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow)}
-  .card-pad{padding:18px}
-
-  /* MALANG ’26 & Expense Ledger */
-  .event-banner{padding:18px;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:16px;background:linear-gradient(135deg,var(--card),var(--surface-soft))}
-  .ledger-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:16px}
-  .ledger-stat{padding:14px 16px}
-  .ledger-stat span{display:block;font-size:12px;color:var(--muted)}
-  .ledger-stat strong{display:block;font-size:20px;margin-top:4px;font-variant-numeric:tabular-nums}
-  .admin-form-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;align-items:end}
-
-  /* Optional subject inline bar */
-  .opt-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-  .opt-bar label{font-size:12.5px;color:var(--muted);font-weight:500}
-  .opt-select{height:32px;padding:0 10px;font-size:12.5px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--card);color:var(--text);font-family:var(--font);cursor:pointer}
-
-  /* Auth */
-  .auth-wrap{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px 16px}
-  .auth-card{width:100%;max-width:400px}
-  .auth-brand{text-align:center;margin-bottom:20px}
-  .auth-brand .brand-mark{width:46px;height:46px;border-radius:12px;font-size:20px;margin:0 auto 12px}
-  .auth-brand h1{font-size:19px}
-  .auth-brand p{color:var(--muted);font-size:13px;margin-top:4px}
-
-  /* Test Cards */
-  .test-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}
-  .test-card{padding:18px;display:flex;flex-direction:column;gap:12px;transition:border-color .15s,box-shadow .15s}
-  .test-card:hover{border-color:var(--border-strong);box-shadow:0 4px 12px rgba(15,23,42,.08)}
-  .test-title{font-size:15.5px;font-weight:600;line-height:1.35}
-  .test-meta{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:12.5px;color:var(--muted)}
-  .empty{padding:44px 20px;text-align:center;color:var(--muted)}
-  .empty h3{color:var(--text);font-size:15px;margin-bottom:4px}
-
-  /* Results Table */
-  .table-wrap{overflow-x:auto}
-  table{width:100%;border-collapse:collapse;font-size:13.5px}
-  th{font-weight:500;font-size:12px;color:var(--muted);text-align:left;padding:10px 14px;border-bottom:1px solid var(--border);background:var(--surface-soft);white-space:nowrap}
-  td{padding:12px 14px;border-bottom:1px solid var(--border);vertical-align:middle}
-  tbody tr:last-child td{border-bottom:0}
-  .pct-bar{display:inline-block;width:64px;height:6px;border-radius:9px;background:var(--hover);vertical-align:middle;margin-left:8px;overflow:hidden}
-  .pct-bar i{display:block;height:100%;background:var(--accent);border-radius:9px}
-
-  /* Live Quiz Runner */
-  .quiz-layout{display:grid;grid-template-columns:1fr 270px;gap:18px;align-items:start}
-  .quiz-bar{position:sticky;top:0;z-index:40;background:var(--card);border-bottom:1px solid var(--border)}
-  .quiz-bar-inner{max-width:1080px;margin:0 auto;padding:0 20px;height:60px;display:flex;align-items:center;gap:12px}
-  .timer-pill{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;font-family:var(--mono);font-weight:600;font-size:13.5px;background:var(--hover);border:1px solid var(--border);color:var(--text)}
-  .timer-pill.warn{background:var(--red-bg);border-color:var(--red-border);color:var(--red);animation:pulse 1s infinite}
-  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.7}}
-
-  .q-stage{padding:22px}
-  .q-header{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:16px;padding-bottom:12px;border-bottom:1px solid var(--border)}
-  .q-num-badge{font-size:13px;font-weight:600;background:var(--hover);border:1px solid var(--border);padding:4px 10px;border-radius:6px}
-  .q-body-text{font-size:16px;line-height:1.55;white-space:pre-wrap;word-wrap:break-word;margin-bottom:16px;font-weight:500}
-  .q-img-wrap{display:inline-block;border:1px solid var(--border);border-radius:8px;overflow:hidden;margin-bottom:18px;background:#fff;cursor:zoom-in;max-width:100%}
-  .q-img-wrap img{display:block;max-width:100%;max-height:360px;object-fit:contain}
-  .q-options{display:flex;flex-direction:column;gap:10px}
-  .opt-choice{display:flex;align-items:center;gap:12px;padding:12px 14px;border:1.5px solid var(--border);border-radius:9px;background:var(--card);cursor:pointer;text-align:left;font:400 14.5px var(--font);color:var(--text);transition:all .15s;width:100%}
-  .opt-choice:hover{border-color:var(--border-strong);background:var(--hover)}
-  .opt-choice.selected{border-color:var(--blue);background:var(--blue-bg);color:var(--selected-text);font-weight:500}
-  .opt-letter{width:28px;height:28px;border-radius:7px;display:grid;place-items:center;background:var(--hover);font-weight:600;font-size:13px;flex:none;color:var(--text)}
-  .opt-choice.selected .opt-letter{background:var(--blue);color:#fff}
-  .q-nav-footer{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:22px;padding-top:16px;border-top:1px solid var(--border);flex-wrap:wrap}
-
-  .palette-card{padding:16px;position:sticky;top:76px}
-  .palette-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-top:12px}
-  .pal-btn{appearance:none;height:36px;border-radius:7px;border:1px solid var(--border);background:var(--card);font:600 12.5px var(--font);color:var(--muted);cursor:pointer;transition:all .12s}
-  .pal-btn:hover{border-color:var(--border-strong)}
-  .pal-btn.answered{background:var(--green-bg);border-color:var(--green-border);color:var(--green)}
-  .pal-btn.current{box-shadow:0 0 0 2px var(--accent);color:var(--text);border-color:var(--accent)}
-  .legend{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px;font-size:11.5px;color:var(--muted)}
-  .legend i{display:inline-block;width:10px;height:10px;border-radius:3px;vertical-align:middle;margin-right:4px;border:1px solid var(--border)}
-
-  /* Result Summary & Answer Review */
-  .summary-wrap{max-width:780px;margin:28px auto 70px;padding:0 16px;display:flex;flex-direction:column;gap:20px}
-  .summary-card{padding:28px 24px;text-align:center}
-  .score-ring{width:108px;height:108px;border-radius:50%;background:var(--green-bg);border:3px solid var(--green);color:var(--green);display:flex;flex-direction:column;align-items:center;justify-content:center;margin:0 auto 16px}
-  .score-ring strong{font-size:27px;line-height:1}
-  .score-ring span{font-size:12px;margin-top:2px;font-weight:500}
-  .sum-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:20px 0 22px}
-  .sum-stat{background:var(--hover);border:1px solid var(--border);border-radius:8px;padding:10px}
-  .sum-stat strong{display:block;font-size:17px}
-  .sum-stat span{font-size:11.5px;color:var(--muted)}
-
-  .review-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
-  .review-head h3{font-size:17px}
-  .review-list{display:flex;flex-direction:column;gap:14px}
-  .review-card{padding:18px}
-  .review-card.is-correct{border-left:4px solid var(--green)}
-  .review-card.is-wrong{border-left:4px solid var(--red)}
-  .review-card.is-skipped{border-left:4px solid var(--amber)}
-  .review-q-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
-  .review-q-text{font-size:14.5px;font-weight:500;white-space:pre-wrap;word-wrap:break-word;margin-bottom:12px;line-height:1.5}
-  .review-opts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-  .rev-opt{display:flex;align-items:center;gap:10px;padding:9px 11px;border:1px solid var(--border);border-radius:8px;font-size:13.5px;background:var(--card);min-width:0}
-  .rev-opt .opt-text{flex:1;min-width:0;word-wrap:break-word}
-  .rev-opt .rev-tag{font-size:11px;font-weight:600;white-space:nowrap;flex:none}
-  .rev-opt.opt-right{border-color:var(--green-border);background:var(--green-bg);color:var(--green)}
-  .rev-opt.opt-right .opt-letter{background:#15803D;color:#fff}
-  .rev-opt.opt-wrong{border-color:var(--red-border);background:var(--red-bg);color:var(--red)}
-  .rev-opt.opt-wrong .opt-letter{background:#B91C1C;color:#fff}
-  .rev-note{margin-top:10px;font-size:12.5px;color:var(--muted)}
-
-  /* Settings Modal */
-  .set-section{display:flex;flex-direction:column;gap:8px}
-  .set-label{font-size:11.5px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
-  .info-grid{background:var(--surface-soft);border:1px solid var(--border);border-radius:var(--radius-sm);padding:12px 14px;display:grid;grid-template-columns:1fr 1fr;gap:10px 14px}
-  .info-item span{display:block;font-size:11.5px;color:var(--muted)}
-  .info-item strong{display:block;font-size:13px;font-weight:600;color:var(--text);word-break:break-word}
-  .about-box{background:var(--surface-soft);border:1px solid var(--border);border-radius:var(--radius-sm);padding:14px;display:flex;flex-direction:column;gap:10px;font-size:12.8px;line-height:1.55;color:var(--text)}
-  .about-box h4{font-size:14px;color:var(--text)}
-  .about-list{margin:0;padding-left:16px;display:flex;flex-direction:column;gap:5px;color:var(--muted)}
-  .about-list strong{color:var(--text);font-weight:600}
-  .about-credit{padding-top:8px;border-top:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:12.5px}
-  .modal-close{appearance:none;border:1px solid transparent;background:transparent;color:var(--muted);width:30px;height:30px;border-radius:7px;display:grid;place-items:center;cursor:pointer;font-size:15px}
-  .modal-close:hover{background:var(--hover);color:var(--text)}
-
-  /* Modal & Zoom */
-  .modal{position:fixed;inset:0;z-index:100;background:rgba(15,23,42,.52);display:flex;align-items:center;justify-content:center;padding:16px;opacity:0;transition:opacity .15s}
-  .modal.open{opacity:1}
-  .modal-card{background:var(--card);border:1px solid var(--border);border-radius:14px;box-shadow:var(--shadow-lg);width:100%;max-width:460px;max-height:90vh;display:flex;flex-direction:column;overflow:hidden}
-  .modal-head{padding:15px 20px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;flex:none}
-  .modal-head h3{font-size:15.5px}
-  .modal-body{padding:18px 20px;display:flex;flex-direction:column;gap:16px;overflow-y:auto}
-  .modal-foot{padding:13px 20px;border-top:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;gap:8px;flex:none}
-  .zoom-modal{background:rgba(15,23,42,.88);padding:0}
-  .zoom-stage{position:relative;width:100%;height:100%;overflow:auto;display:flex;align-items:center;justify-content:center;padding:48px 16px}
-  .zoom-stage img{max-width:100%;height:auto;background:#fff;border-radius:6px}
-  .icon-btn{appearance:none;border:0;background:#fff;color:#0F172A;width:34px;height:34px;border-radius:8px;display:grid;place-items:center;cursor:pointer;position:fixed;top:14px;right:14px;font-size:16px}
-
-  /* Toasts */
-  .toasts{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);z-index:200;display:flex;flex-direction:column;gap:8px;align-items:center;width:calc(100% - 32px);max-width:420px;pointer-events:none}
-  .toast{background:#0F172A;color:#fff;padding:10px 14px;border-radius:9px;font-size:13px;box-shadow:var(--shadow-lg);pointer-events:auto;border:1px solid #334155}
-  .toast.success::before{content:"✓ ";color:#86EFAC;font-weight:700}
-  .toast.error{background:#7F1D1D;border-color:#991B1B}
-  .toast.error::before{content:"! ";color:#FCA5A5;font-weight:700}
-
-  @media (max-width:820px){
-    .quiz-layout{grid-template-columns:1fr}
-    .palette-card{position:static}
-    .admin-form-grid{grid-template-columns:1fr 1fr}
-  }
-  @media (max-width:640px){
-    main{padding:18px 14px 70px}
-    .stu-pill,.hide-sm{display:none}
-    .topbar-inner,.quiz-bar-inner{padding:0 14px}
-    .q-stage{padding:16px}
-    .info-grid,.review-opts,.ledger-stats,.admin-form-grid{grid-template-columns:1fr}
-    .sum-stats{grid-template-columns:repeat(2,1fr)}
-  }
-</style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AFTER PARTY | 2026</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Font: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <!-- Lucide Icons CDN -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- Supabase Auth & Database SDK -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    body {
+      background-color: #05050A;
+      color: #ffffff;
+      font-family: 'Inter', sans-serif;
+    }
+    .ambient-grid {
+      background-image:
+        linear-gradient(rgba(255,255,255,0.12) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,0.12) 1px, transparent 1px);
+      background-size: 48px 48px;
+    }
+    .glass-card {
+      background: rgba(255, 255, 255, 0.035);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid rgba(255, 255, 255, 0.09);
+    }
+    .glass-card:hover {
+      border-color: rgba(139, 92, 246, 0.35);
+    }
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #05050A;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(139, 92, 246, 0.35);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(139, 92, 246, 0.65);
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade-in {
+      animation: fadeIn 0.3s ease-out forwards;
+    }
+  </style>
 </head>
-<body>
+<body class="min-h-screen bg-[#05050A] text-white font-sans selection:bg-violet-500/40 selection:text-white overflow-x-hidden relative">
 
-<!-- =================== AUTH VIEW =================== -->
-<section id="authView" class="auth-wrap">
-  <div class="auth-card">
-    <div class="auth-brand">
-      <div class="brand-mark">V</div>
-      <h1>Vatsalya Public School</h1>
-      <p>Student Online Assessment Portal &amp; MALANG ’26</p>
-    </div>
-
-    <div class="card card-pad stack">
-      <div class="seg" role="tablist">
-        <button type="button" id="authTabLogin" class="active" role="tab">Login</button>
-        <button type="button" id="authTabReg" role="tab">First-Time Register</button>
-      </div>
-
-      <!-- Login Form -->
-      <form id="loginForm" class="stack" novalidate>
-        <div class="field">
-          <label for="loginRoll">Roll Number</label>
-          <input id="loginRoll" class="input mono" type="text" placeholder="e.g. 12101" autocomplete="username" required>
-        </div>
-        <div class="field">
-          <label for="loginPwd">Password</label>
-          <input id="loginPwd" class="input" type="password" placeholder="Enter your password" autocomplete="current-password" required>
-        </div>
-        <div id="loginAlert" class="alert" hidden></div>
-        <button id="loginBtn" type="submit" class="btn btn-primary btn-block" style="height:40px">Sign in</button>
-      </form>
-
-      <!-- Register Form -->
-      <form id="regForm" class="stack" hidden novalidate>
-        <div class="field">
-          <label for="regRoll">Roll Number</label>
-          <input id="regRoll" class="input mono" type="text" placeholder="e.g. 12101" required>
-        </div>
-        <div class="field">
-          <label for="regScholar">Scholar Number</label>
-          <input id="regScholar" class="input mono" type="text" placeholder="e.g. 4501" required>
-          <span class="hint">Used once to verify your identity and set your password.</span>
-        </div>
-        <div class="field">
-          <label for="regOptional">Optional Subject <span class="muted" style="font-weight:400">(optional)</span></label>
-          <select id="regOptional" class="input">
-            <option value="">None / Not applicable</option>
-            <option value="Computer Science">Computer Science</option>
-            <option value="Physical Education">Physical Education</option>
-            <option value="Legal Studies">Legal Studies</option>
-            <option value="Economics">Economics</option>
-          </select>
-        </div>
-        <div class="field">
-          <label for="regPwd">Create Password</label>
-          <input id="regPwd" class="input" type="password" placeholder="Minimum 4 characters" required>
-        </div>
-        <div class="field">
-          <label for="regPwd2">Confirm Password</label>
-          <input id="regPwd2" class="input" type="password" placeholder="Re-enter your password" required>
-        </div>
-        <div id="regAlert" class="alert" hidden></div>
-        <button id="regBtn" type="submit" class="btn btn-primary btn-block" style="height:40px">Register &amp; Sign in</button>
-      </form>
-    </div>
+  <!-- Ambient Radial Nightclub Glows & Grid Overlay -->
+  <div class="fixed inset-0 pointer-events-none overflow-hidden z-0">
+    <div class="absolute -top-40 -left-40 w-[560px] h-[560px] rounded-full bg-purple-600/20 blur-[140px] animate-pulse"></div>
+    <div class="absolute top-[25%] -right-40 w-[500px] h-[500px] rounded-full bg-blue-600/15 blur-[140px]"></div>
+    <div class="absolute bottom-[-160px] left-[25%] w-[620px] h-[620px] rounded-full bg-fuchsia-700/15 blur-[150px]"></div>
+    <div class="absolute inset-0 opacity-[0.03] ambient-grid"></div>
   </div>
-</section>
 
-<!-- =================== DASHBOARD VIEW =================== -->
-<div id="dashView" hidden>
-  <header class="topbar">
-    <div class="topbar-inner">
-      <div class="brand">
-        <div class="brand-mark">V</div>
-        <div>
-          <div class="brand-name">Vatsalya Public School</div>
-          <div class="brand-sub">Student Portal · MALANG ’26</div>
+  <!-- Toast Notifications Container -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-[100] flex flex-col gap-2.5 max-w-sm w-[calc(100%-2.5rem)] pointer-events-none"></div>
+
+  <!-- Sticky Glassmorphic Navbar -->
+  <header class="sticky top-0 z-40 w-full backdrop-blur-xl bg-[#05050A]/80 border-b border-white/10">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between">
+      <button onclick="setView('home')" class="flex items-center gap-3 group focus:outline-none">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-violet-500 via-purple-600 to-blue-500 flex items-center justify-center shadow-[0_0_22px_rgba(139,92,246,0.5)] group-hover:scale-105 transition-transform">
+          <i data-lucide="sparkles" class="w-5 h-5 text-white"></i>
         </div>
-      </div>
-      <div class="spacer"></div>
-      <div id="stuPill" class="stu-pill"></div>
-      <button id="settingsBtn" class="btn btn-sm" type="button" aria-label="Settings">Settings</button>
-      <button id="logoutBtn" class="btn btn-sm hide-sm" type="button">Sign out</button>
-    </div>
-    <div class="tabs-wrap">
-      <nav class="tabs" role="tablist">
-        <button class="tab active" data-tab="tests" role="tab">Available Tests</button>
-        <button class="tab" data-tab="results" role="tab">My Results</button>
-        <button class="tab" data-tab="malang" role="tab">MALANG ’26 Ledger</button>
+        <div class="text-left">
+          <div id="nav-brand-name" class="text-lg font-extrabold tracking-widest bg-gradient-to-r from-white via-purple-200 to-blue-300 bg-clip-text text-transparent">
+            AFTER PARTY
+          </div>
+          <div id="nav-brand-tagline" class="text-[10px] tracking-[0.22em] text-violet-400 uppercase font-semibold -mt-0.5">
+            2026
+          </div>
+        </div>
+      </button>
+
+      <!-- Desktop Nav -->
+      <nav class="hidden md:flex items-center gap-7 text-sm font-medium text-zinc-300">
+        <button onclick="scrollToSection('home')" class="hover:text-white transition-colors">Home</button>
+        <button onclick="scrollToSection('status-board')" class="text-violet-300 hover:text-white font-semibold transition-colors">Status</button>
+        <button onclick="scrollToSection('feedback')" class="hover:text-white transition-colors">Feedback</button>
       </nav>
+
+      <!-- Desktop Auth Actions -->
+      <div id="desktop-auth-actions" class="hidden md:flex items-center gap-3"></div>
+
+      <!-- Mobile Menu Toggle -->
+      <button onclick="toggleMobileMenu()" class="md:hidden p-2.5 rounded-xl bg-white/5 border border-white/10 text-zinc-200" aria-label="Toggle Menu">
+        <i id="mobile-menu-icon" data-lucide="menu" class="w-5 h-5"></i>
+      </button>
     </div>
+
+    <!-- Mobile Menu Dropdown -->
+    <div id="mobile-menu" class="hidden md:hidden px-4 pt-2 pb-5 bg-[#080812]/95 border-b border-white/10 backdrop-blur-xl flex flex-col gap-2"></div>
   </header>
 
-  <main>
-    <!-- Available Tests -->
-    <section id="panel-tests">
-      <div class="page-head">
-        <div>
-          <h2 class="page-title">Available Tests</h2>
-          <p id="dashSubtitle" class="page-desc">Active tests assigned to your class.</p>
-        </div>
-        <div class="opt-bar">
-          <label for="dashOptionalSelect">Optional Subject:</label>
-          <select id="dashOptionalSelect" class="opt-select">
-            <option value="">None</option>
-            <option value="Computer Science">Computer Science</option>
-            <option value="Physical Education">Physical Education</option>
-            <option value="Legal Studies">Legal Studies</option>
-            <option value="Economics">Economics</option>
-          </select>
-          <button id="refreshTestsBtn" class="btn btn-sm">Refresh</button>
-        </div>
-      </div>
-      <div id="testsAlert" class="alert" hidden style="margin-bottom:14px"></div>
-      <div id="testsGrid" class="test-grid"></div>
-    </section>
+  <!-- Main Dynamic View Root -->
+  <div id="app-root" class="relative z-10"></div>
 
-    <!-- My Results -->
-    <section id="panel-results" hidden>
-      <div class="page-head">
-        <div>
-          <h2 class="page-title">My Results</h2>
-          <p class="page-desc">Your completed test scores and question-wise answer review.</p>
-        </div>
-      </div>
-      <div class="card">
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Subject</th>
-                <th>Test Title</th>
-                <th>Score</th>
-                <th class="hide-sm">Percentage</th>
-                <th>Submitted On</th>
-                <th class="right">Review</th>
-              </tr>
-            </thead>
-            <tbody id="myResultsBody"></tbody>
-          </table>
-        </div>
-      </div>
-    </section>
+  <!-- Modal Root -->
+  <div id="modal-root"></div>
 
-    <!-- MALANG ’26 Event Status & Public Expense Ledger -->
-    <section id="panel-malang" hidden>
-      <div class="page-head">
-        <div>
-          <h2 class="page-title">MALANG ’26 — Status &amp; Expense Ledger</h2>
-          <p class="page-desc">Official event announcement, date status, and read-only expense ledger for everyone.</p>
-        </div>
-        <div class="row">
-          <span id="adminStatusBadge" class="badge badge-gray">Read-Only View</span>
-          <button id="openAdminBtn" type="button" class="btn btn-sm btn-blue">Admin Controls</button>
-          <button id="refreshLedgerBtn" type="button" class="btn btn-sm">Refresh</button>
-        </div>
-      </div>
+  <script>
+    // ==========================================
+    // EVENT METADATA & STORAGE KEYS
+    // ==========================================
+    const DEFAULT_SITE_CONFIG = {
+      brandName: 'AFTER PARTY',
+      tagline: '2026',
+      liveBadgeText: 'Admin-Managed Registrations • Live Status Board',
+      heroLine1: "THE NIGHT DOESN'T",
+      heroLine2: 'END HERE.',
+      heroDescription: "Registrations and payment verifications are managed exclusively by the event admin team. Check the live registration and payment status board below.",
+      date: 'Saturday, Dec 26, 2026',
+      targetDateISO: '2026-12-26T22:30:00',
+      time: '10:30 PM – 04:00 AM',
+      venue: 'Skyline Vault Rooftop, Bhopal',
+      statusBtnText: 'View Status Board',
+      feedbackBtnText: 'Share Feedback',
+      feedbackSubLabel: 'Student Voices',
+      feedbackTitle: 'Approved Feedback',
+      footerText: 'Skyline Vault Rooftop, Bhopal',
+    };
 
-      <!-- Event Status & Date Banner -->
-      <div class="card event-banner">
-        <div style="max-width:680px">
-          <div class="row" style="margin-bottom:6px">
-            <span class="badge badge-blue">MALANG ’26</span>
-            <span class="badge badge-green">Carefree · Free-Spirited</span>
-            <span id="eventDateBadge" class="badge badge-amber">Date: Announced on Website</span>
-          </div>
-          <h3 id="eventHeadline" style="font-size:17px">Official website is live &amp; event date announced!</h3>
-          <p id="eventDetails" class="muted" style="margin-top:4px;font-size:13px">All event updates and expense entries are published here transparently.</p>
-        </div>
-        <div id="eventLinkWrap" hidden>
-          <a id="eventWebsiteLink" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-primary">Open Website ↗</a>
-        </div>
-      </div>
+    const STORAGE_KEYS = {
+      registrations: 'aura_registrations_cache',
+      feedback: 'aura_empty_feedback',
+      siteConfig: 'aura_site_config',
+    };
 
-      <!-- Ledger Summary Stats -->
-      <div class="ledger-stats">
-        <div class="card ledger-stat">
-          <span>Total Expense</span>
-          <strong id="ledgerTotalAmount">₹0.00</strong>
-        </div>
-        <div class="card ledger-stat">
-          <span>Total Items</span>
-          <strong id="ledgerEntryCount">0</strong>
-        </div>
-        <div class="card ledger-stat">
-          <span>Permissions</span>
-          <strong id="ledgerAccessMode" style="font-size:16px">View Only (Admin Edit Only)</strong>
-        </div>
-      </div>
+    const ENV_SNIPPET = `# Browser configuration: anon/publishable key only; protect data with RLS
+VITE_SUPABASE_URL=https://drwbdaenxebstlueykpd.supabase.co
+VITE_SUPABASE_ANON_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRyd2JkYWVueGVic3RsdWV5a3BkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc1NzY1NzgsImV4cCI6MjExMzE1MjU3OH0.w3MOjT3oKJxZ0GEbYBQT3ntc4lNPOZpiFnMFfEGSMGM
 
-      <!-- Admin-Only Controls Panel (Hidden unless Admin Mode unlocked) -->
-      <div id="adminLedgerBox" class="card card-pad stack" hidden style="margin-bottom:16px">
-        <div class="row" style="justify-content:space-between">
-          <div>
-            <h3 id="expenseFormTitle" style="font-size:15.5px">Add Expense Entry (Admin)</h3>
-            <p class="hint">Only admin can add, update, or delete expense items.</p>
-          </div>
-          <button id="adminSignOutBtn" type="button" class="btn btn-sm btn-danger">Lock Admin</button>
-        </div>
+# NEVER expose SUPABASE_SERVICE_ROLE_KEY in frontend code!`;
 
-        <form id="expenseForm" class="stack" novalidate>
-          <input type="hidden" id="editExpenseId">
-          <div class="admin-form-grid">
-            <div class="field">
-              <label for="expTitle">Item / Expense Name</label>
-              <input id="expTitle" class="input" type="text" placeholder="e.g. Sound & Stage" required>
-            </div>
-            <div class="field">
-              <label for="expCategory">Category</label>
-              <input id="expCategory" class="input" type="text" placeholder="e.g. Decor, Food" value="General">
-            </div>
-            <div class="field">
-              <label for="expAmount">Money / Amount (₹)</label>
-              <input id="expAmount" class="input mono" type="number" step="0.01" min="0" placeholder="0.00" required>
-            </div>
-            <div class="field">
-              <label for="expNote">Note (optional)</label>
-              <input id="expNote" class="input" type="text" placeholder="Details / remarks">
-            </div>
-          </div>
-          <div id="expenseFormAlert" class="alert" hidden></div>
-          <div class="row">
-            <button id="saveExpenseBtn" type="submit" class="btn btn-green">Save Expense</button>
-            <button id="cancelEditExpenseBtn" type="button" class="btn" hidden>Cancel Edit</button>
-          </div>
-        </form>
+    const SUPABASE_SQL_SCHEMA = `-- AFTER PARTY - Admin-Managed Registrations, Public Status & Feedback
+CREATE TABLE IF NOT EXISTS public.admin_profiles (
+  id UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
+  email TEXT UNIQUE NOT NULL,
+  role TEXT NOT NULL DEFAULT 'admin' CHECK (role IN ('admin', 'superadmin')),
+  created_at TIMESTAMPTZ DEFAULT now()
+);
 
-        <hr style="border:0;border-top:1px solid var(--border);margin:2px 0">
+CREATE TABLE IF NOT EXISTS public.registrations (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  participant_name TEXT NOT NULL,
+  phone TEXT DEFAULT '',
+  registration_status TEXT NOT NULL DEFAULT 'Registered' CHECK (registration_status IN ('Registered', 'Pending')),
+  payment_status TEXT NOT NULL DEFAULT 'Not Done' CHECK (payment_status IN ('Done', 'Not Done')),
+  total_amount NUMERIC(12,2) NOT NULL DEFAULT 0,
+  paid_amount NUMERIC(12,2) NOT NULL DEFAULT 0,
+  notes TEXT DEFAULT '',
+  created_at TIMESTAMPTZ DEFAULT now()
+);
 
-        <form id="eventStatusForm" class="stack" novalidate>
-          <div class="admin-form-grid" style="grid-template-columns:repeat(3,1fr)">
-            <div class="field">
-              <label for="evtHeadlineInput">Event Announcement Headline</label>
-              <input id="evtHeadlineInput" class="input" type="text" placeholder="Official website is live & event date announced!">
-            </div>
-            <div class="field">
-              <label for="evtDateInput">Event Date &amp; Time</label>
-              <input id="evtDateInput" class="input" type="datetime-local">
-            </div>
-            <div class="field">
-              <label for="evtUrlInput">Website URL (optional)</label>
-              <input id="evtUrlInput" class="input" type="url" placeholder="https://...">
-            </div>
-          </div>
-          <div class="field">
-            <label for="evtDetailsInput">Event Details</label>
-            <input id="evtDetailsInput" class="input" type="text" placeholder="Carefree & free-spirited vibes...">
-          </div>
-          <div>
-            <button id="saveEventBtn" type="submit" class="btn btn-sm btn-primary">Update Event Status</button>
-          </div>
-        </form>
-      </div>
+ALTER TABLE public.registrations
+  ADD COLUMN IF NOT EXISTS total_amount NUMERIC(12,2) NOT NULL DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS paid_amount NUMERIC(12,2) NOT NULL DEFAULT 0;
 
-      <div id="ledgerAlert" class="alert" hidden style="margin-bottom:14px"></div>
+CREATE TABLE IF NOT EXISTS public.site_config (
+  id INTEGER PRIMARY KEY DEFAULT 1 CHECK (id = 1),
+  config JSONB NOT NULL,
+  updated_at TIMESTAMPTZ DEFAULT now()
+);
 
-      <!-- Public Ledger Table -->
-      <div class="card">
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Date</th>
-                <th>Item / Hisab</th>
-                <th>Category</th>
-                <th class="right">Amount</th>
-                <th id="adminActionsHeader" class="right" hidden>Admin Actions</th>
-              </tr>
-            </thead>
-            <tbody id="ledgerTableBody"></tbody>
-          </table>
-        </div>
-      </div>
-    </section>
-  </main>
-</div>
+CREATE TABLE IF NOT EXISTS public.feedback (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  student_name TEXT NOT NULL,
+  rating INTEGER NOT NULL CHECK (rating >= 1 AND rating <= 5),
+  comment TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'Pending' CHECK (status IN ('Pending', 'Approved', 'Rejected')),
+  created_at TIMESTAMPTZ DEFAULT now()
+);
 
-<!-- =================== QUIZ RUNNER VIEW =================== -->
-<div id="quizView" hidden>
-  <header class="quiz-bar">
-    <div class="quiz-bar-inner">
-      <div style="min-width:0">
-        <div id="qrTitle" class="brand-name" style="overflow:hidden;text-overflow:ellipsis"></div>
-        <div id="qrSub" class="brand-sub"></div>
-      </div>
-      <div class="spacer"></div>
-      <div id="qrTimer" class="timer-pill" hidden>00:00</div>
-      <button id="qrSubmitTopBtn" class="btn btn-sm btn-green">Submit Test</button>
-    </div>
-  </header>
+ALTER TABLE public.admin_profiles ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.registrations ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.site_config ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.feedback ENABLE ROW LEVEL SECURITY;
 
-  <main>
-    <div class="quiz-layout">
-      <!-- Current Question -->
-      <div class="card q-stage">
-        <div class="q-header">
-          <span id="qrQNum" class="q-num-badge">Question 1 of 10</span>
-          <button id="qrClearBtn" class="btn btn-sm" type="button">Clear choice</button>
-        </div>
-        <div id="qrImgWrap" class="q-img-wrap" hidden>
-          <img id="qrImg" alt="Question image">
-        </div>
-        <div id="qrText" class="q-body-text"></div>
-        <div id="qrOptions" class="q-options"></div>
-        <div class="q-nav-footer">
-          <button id="qrPrevBtn" class="btn" type="button">← Previous</button>
-          <span id="qrProgressText" class="muted" style="font-size:12.5px">0 answered</span>
-          <button id="qrNextBtn" class="btn btn-primary" type="button">Next →</button>
-        </div>
-      </div>
+DROP POLICY IF EXISTS "Admins can read own profile" ON public.admin_profiles;
+CREATE POLICY "Admins can read own profile"
+  ON public.admin_profiles FOR SELECT TO authenticated
+  USING (id = auth.uid());
 
-      <!-- Palette -->
-      <aside class="card palette-card">
-        <div class="row" style="justify-content:space-between">
-          <strong style="font-size:13.5px">Question Palette</strong>
-          <span id="palCountBadge" class="badge badge-green">0 / 0</span>
-        </div>
-        <div id="paletteGrid" class="palette-grid"></div>
-        <div class="legend">
-          <span><i style="background:var(--green-bg);border-color:var(--green-border)"></i>Answered</span>
-          <span><i style="background:var(--card)"></i>Not answered</span>
-          <span><i style="border:2px solid var(--accent)"></i>Current</span>
-        </div>
-        <button id="qrSubmitSideBtn" class="btn btn-green btn-block" style="margin-top:16px">Finish &amp; Submit</button>
-      </aside>
-    </div>
-  </main>
-</div>
+DROP POLICY IF EXISTS "Public can view registration status" ON public.registrations;
+CREATE POLICY "Public can view registration status"
+  ON public.registrations FOR SELECT TO anon, authenticated
+  USING (true);
 
-<!-- =================== RESULT SUMMARY & REVIEW VIEW =================== -->
-<section id="summaryView" hidden>
-  <div class="summary-wrap">
-    <div class="card summary-card">
-      <div class="score-ring">
-        <strong id="sumScore">0/0</strong>
-        <span id="sumPct">0%</span>
-      </div>
-      <h2 id="sumHeading" style="font-size:20px">Test Submitted!</h2>
-      <p id="sumTestTitle" class="muted" style="margin-top:4px;font-size:13.5px"></p>
-      <div class="sum-stats">
-        <div class="sum-stat"><strong id="sumTotal">0</strong><span>Total Qs</span></div>
-        <div class="sum-stat"><strong id="sumCorrect" style="color:var(--green)">0</strong><span>Correct</span></div>
-        <div class="sum-stat"><strong id="sumWrong" style="color:var(--red)">0</strong><span>Wrong</span></div>
-        <div class="sum-stat"><strong id="sumSkipped" style="color:var(--amber)">0</strong><span>Skipped</span></div>
-      </div>
-      <button id="sumBackBtn" class="btn btn-primary" style="height:40px;padding:0 24px">Back to Dashboard</button>
-    </div>
+DROP POLICY IF EXISTS "Admin manages registrations" ON public.registrations;
+CREATE POLICY "Admin manages registrations"
+  ON public.registrations FOR ALL TO authenticated
+  USING (EXISTS (SELECT 1 FROM public.admin_profiles WHERE id = auth.uid()))
+  WITH CHECK (EXISTS (SELECT 1 FROM public.admin_profiles WHERE id = auth.uid()));
 
-    <div class="review-head">
-      <h3>Answer Review</h3>
-      <div class="row" style="gap:6px">
-        <span class="badge badge-green">Correct</span>
-        <span class="badge badge-red">Wrong</span>
-        <span class="badge badge-amber">Not Answered</span>
-      </div>
-    </div>
-    <div id="reviewList" class="review-list"></div>
-    <div style="text-align:center;margin-top:6px">
-      <button id="sumBackBottomBtn" class="btn btn-primary" style="height:40px;padding:0 24px">Back to Dashboard</button>
-    </div>
-  </div>
-</section>
+DROP POLICY IF EXISTS "Public read site_config" ON public.site_config;
+CREATE POLICY "Public read site_config" ON public.site_config FOR SELECT USING (true);
 
-<!-- =================== ADMIN UNLOCK MODAL =================== -->
-<div id="adminModal" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="adminModalTitle">
-  <div class="modal-card" style="max-width:400px">
-    <div class="modal-head">
-      <h3 id="adminModalTitle">Admin Access</h3>
-      <button id="adminCloseX" type="button" class="modal-close" aria-label="Close">✕</button>
-    </div>
-    <form id="adminUnlockForm" class="stack" novalidate>
-      <div class="modal-body">
-        <div class="field">
-          <label for="adminPassInput">Admin Password</label>
-          <input id="adminPassInput" class="input" type="password" placeholder="Enter admin password" required>
-          <span class="hint">Required to add, edit, or delete expense entries.</span>
-        </div>
-        <div id="adminUnlockAlert" class="alert" hidden></div>
-      </div>
-      <div class="modal-foot" style="justify-content:flex-end">
-        <button id="adminCancelBtn" type="button" class="btn">Cancel</button>
-        <button type="submit" class="btn btn-primary">Unlock Admin</button>
-      </div>
-    </form>
-  </div>
-</div>
+DROP POLICY IF EXISTS "Public read approved feedback" ON public.feedback;
+CREATE POLICY "Public read approved feedback" ON public.feedback FOR SELECT USING (status = 'Approved');
 
-<!-- =================== SETTINGS MODAL =================== -->
-<div id="settingsModal" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="settingsModalTitle">
-  <div class="modal-card">
-    <div class="modal-head">
-      <h3 id="settingsModalTitle">Settings</h3>
-      <button id="settingsCloseX" type="button" class="modal-close" aria-label="Close">✕</button>
-    </div>
-    <div class="modal-body">
-      <!-- Theme -->
-      <div class="set-section">
-        <span class="set-label">Appearance</span>
-        <div class="seg" role="group" aria-label="Theme selection">
-          <button type="button" data-theme-opt="light">Light</button>
-          <button type="button" data-theme-opt="dark">Dark</button>
-          <button type="button" data-theme-opt="system">System</button>
-        </div>
-        <span class="hint">Your selected theme preference is saved automatically on this device.</span>
-      </div>
+DROP POLICY IF EXISTS "Public submit feedback" ON public.feedback;
+CREATE POLICY "Public submit feedback" ON public.feedback FOR INSERT TO anon, authenticated WITH CHECK (status = 'Pending');
 
-      <!-- Account Info -->
-      <div class="set-section">
-        <span class="set-label">Student Profile</span>
-        <div class="info-grid">
-          <div class="info-item"><span>Name</span><strong id="setStuName">—</strong></div>
-          <div class="info-item"><span>Roll Number</span><strong id="setStuRoll" class="mono">—</strong></div>
-          <div class="info-item"><span>Class &amp; Section</span><strong id="setStuClass">—</strong></div>
-          <div class="info-item"><span>Optional Subject</span><strong id="setStuOpt">None</strong></div>
-          <div class="info-item" id="setStreamWrap" hidden style="grid-column:1/-1"><span>Stream</span><strong id="setStuStream">—</strong></div>
-        </div>
-      </div>
+DROP POLICY IF EXISTS "Admin manage site_config" ON public.site_config;
+CREATE POLICY "Admin manage site_config" ON public.site_config FOR ALL TO authenticated
+  USING (EXISTS (SELECT 1 FROM public.admin_profiles WHERE id = auth.uid()))
+  WITH CHECK (EXISTS (SELECT 1 FROM public.admin_profiles WHERE id = auth.uid()));
 
-      <!-- About -->
-      <div class="set-section">
-        <span class="set-label">About This Portal</span>
-        <div class="about-box">
-          <div>
-            <h4>Vatsalya Public School — Student Assessment Portal</h4>
-            <p class="muted" style="margin-top:4px">An official digital examination platform developed to conduct secure, structured, and accessible online assessments for students across all academic classes.</p>
-          </div>
-          <ul class="about-list">
-            <li><strong>Purpose:</strong> Facilitating streamlined unit tests, timed evaluations, and instant result processing in an intuitive, distraction-free environment.</li>
-            <li><strong>Key Capabilities:</strong> Role-based student authentication, class and optional-subject filtering, automated evaluation, and responsive multi-device compatibility.</li>
-            <li><strong>Version:</strong> 2.0 (2026 Release)</li>
-            <li><strong>Support:</strong> For account recovery, subject updates, or examination-related assistance, please contact the respective class teacher or school administration.</li>
-          </ul>
-          <div class="about-credit">
-            <span class="muted">Designed &amp; Developed by</span>
-            <strong>Shivin Joshi</strong>
-          </div>
-        </div>
-      </div>
-    </div>
-    <div class="modal-foot">
-      <button id="settingsLogoutBtn" type="button" class="btn btn-danger btn-sm">Sign out</button>
-      <button id="settingsDoneBtn" type="button" class="btn btn-primary btn-sm">Done</button>
-    </div>
-  </div>
-</div>
+DROP POLICY IF EXISTS "Admin manage feedback" ON public.feedback;
+CREATE POLICY "Admin manage feedback" ON public.feedback FOR ALL TO authenticated
+  USING (EXISTS (SELECT 1 FROM public.admin_profiles WHERE id = auth.uid()))
+  WITH CHECK (EXISTS (SELECT 1 FROM public.admin_profiles WHERE id = auth.uid()));
 
-<!-- =================== SUBMIT CONFIRM MODAL =================== -->
-<div id="submitModal" class="modal" hidden role="dialog" aria-modal="true">
-  <div class="modal-card" style="max-width:420px">
-    <div class="modal-head"><h3>Submit your test?</h3></div>
-    <div class="modal-body">
-      <p id="submitModalMsg" class="muted" style="font-size:13.5px"></p>
-      <div id="submitUnansweredWarn" class="alert alert-warn" hidden></div>
-    </div>
-    <div class="modal-foot" style="justify-content:flex-end">
-      <button id="submitCancelBtn" type="button" class="btn">Review answers</button>
-      <button id="submitConfirmBtn" type="button" class="btn btn-green">Yes, Submit Test</button>
-    </div>
-  </div>
-</div>
+GRANT USAGE ON SCHEMA public TO anon, authenticated;
+GRANT SELECT ON public.admin_profiles TO authenticated;
+GRANT SELECT ON public.registrations, public.site_config TO anon, authenticated;
+GRANT SELECT, INSERT ON public.feedback TO anon, authenticated;
+GRANT ALL ON public.registrations, public.site_config, public.feedback TO authenticated;
 
-<!-- =================== IMAGE ZOOM =================== -->
-<div id="zoomModal" class="modal zoom-modal" hidden role="dialog" aria-modal="true">
-  <div class="zoom-stage" id="zoomStage"><img id="zoomImg" alt="Enlarged question"></div>
-  <button type="button" class="icon-btn" id="zoomCloseBtn" aria-label="Close">✕</button>
-</div>
+NOTIFY pgrst, 'reload schema';`;
 
-<div id="toasts" class="toasts" aria-live="polite"></div>
+    const SUPABASE_URL = 'https://drwbdaenxebstlueykpd.supabase.co';
+    const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRyd2JkYWVueGVic3RsdWV5a3BkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc1NzY1NzgsImV4cCI6MjExMzE1MjU3OH0.w3MOjT3oKJxZ0GEbYBQT3ntc4lNPOZpiFnMFfEGSMGM';
+    const supabaseClient = (window.supabase && typeof window.supabase.createClient === 'function')
+      ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+      : null;
 
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script>
-'use strict';
-const SUPABASE_URL = 'https://kqrsffzbtxehewqzaaoe.supabase.co';
-const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImtxcnNmZnpidHhlaGV3cXphYW9lIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY5ODUyNTIsImV4cCI6MjExMjU2MTI1Mn0.2p1uQ6As_SHYPENxQ81GHtJ0pSGINmY_KLHjc5GsNMY';
-
-const STORAGE_KEY = 'vps-student-session';
-const THEME_KEY = 'vps-student-theme';
-const ADMIN_SESSION_KEY = 'malang-26-admin-unlocked';
-const ADMIN_PASSCODE = 'malang2026';
-const DEFAULT_OPTIONALS = ['Computer Science', 'Physical Education', 'Legal Studies', 'Economics'];
-const LETTERS = ['A', 'B', 'C', 'D'];
-const $  = (s, r = document) => r.querySelector(s);
-const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
-
-let sb = null;
-const state = {
-  student: null,
-  optionalOptions: [...DEFAULT_OPTIONALS],
-  quizzes: [],
-  submissions: [],
-  eventInfo: {
-    status_headline: 'Official website is live & event date announced!',
-    status_details: 'Carefree & free-spirited vibes. Check updates and read-only expense ledger below.',
-    event_date: null,
-    website_url: ''
-  },
-  expenses: [],
-  isAdmin: false,
-  activeQuiz: null,
-  questions: [],
-  answers: {},
-  currentIndex: 0,
-  timerHandle: null,
-  secondsLeft: 0,
-  submitting: false
-};
-
-/* ---------- Theme ---------- */
-const mediaDark = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
-function getThemePref() {
-  try { return localStorage.getItem(THEME_KEY) || 'system'; } catch (_) { return 'system'; }
-}
-function applyTheme(pref) {
-  const mode = (pref === 'light' || pref === 'dark' || pref === 'system') ? pref : 'system';
-  const resolved = mode === 'system' ? ((mediaDark && mediaDark.matches) ? 'dark' : 'light') : mode;
-  document.documentElement.setAttribute('data-theme', resolved);
-  $$('[data-theme-opt]').forEach(btn => btn.classList.toggle('active', btn.dataset.themeOpt === mode));
-}
-function setThemePref(pref) {
-  try { localStorage.setItem(THEME_KEY, pref); } catch (_) {}
-  applyTheme(pref);
-}
-if (mediaDark && mediaDark.addEventListener) {
-  mediaDark.addEventListener('change', () => {
-    if (getThemePref() === 'system') applyTheme('system');
-  });
-}
-$$('[data-theme-opt]').forEach(btn => btn.addEventListener('click', () => setThemePref(btn.dataset.themeOpt)));
-
-/* ---------- Helpers ---------- */
-function esc(v) { return String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
-function normRoll(v) { return String(v ?? '').replace(/\s+/g, '').toUpperCase(); }
-function fmtDateTime(iso) { return iso ? new Date(iso).toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' }) : '—'; }
-function fmtINR(val) {
-  const n = Number(val) || 0;
-  return '₹' + n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-}
-function pct(s, t) { return t ? Math.round((s / t) * 1000) / 10 : 0; }
-function fmtTimer(sec) {
-  const m = Math.floor(sec / 60), s = sec % 60;
-  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
-}
-function isBelow11th(className) {
-  const str = String(className || '').trim().toLowerCase();
-  if (!str) return false;
-  const numMatch = str.match(/\d+/);
-  if (numMatch) return parseInt(numMatch[0], 10) < 11;
-  return ['nursery', 'lkg', 'ukg', 'kg', 'prep', 'playgroup'].some(k => str.includes(k));
-}
-function showAlert(el, type, html) { el.className = 'alert alert-' + type; el.innerHTML = html; el.hidden = false; }
-function clearAlert(el) { el.hidden = true; el.innerHTML = ''; }
-function toast(msg, type = 'info') {
-  const t = document.createElement('div');
-  t.className = 'toast ' + type; t.textContent = msg;
-  $('#toasts').appendChild(t);
-  setTimeout(() => t.remove(), 3200);
-}
-function setBusy(btn, busy, text) {
-  if (busy) {
-    if (!btn.dataset.label) btn.dataset.label = btn.innerHTML;
-    btn.disabled = true; btn.innerHTML = `<span class="spinner"></span>${esc(text || 'Please wait…')}`;
-  } else {
-    btn.disabled = false;
-    if (btn.dataset.label) { btn.innerHTML = btn.dataset.label; delete btn.dataset.label; }
-  }
-}
-function showScreen(id) {
-  ['authView', 'dashView', 'quizView', 'summaryView'].forEach(v => { $('#' + v).hidden = v !== id; });
-  window.scrollTo({ top: 0, behavior: 'auto' });
-}
-
-/* ---------- Settings Modal ---------- */
-function openSettingsModal() {
-  const s = state.student;
-  if (s) {
-    const junior = isBelow11th(s.class_name);
-    $('#setStuName').textContent = s.student_name || '—';
-    $('#setStuRoll').textContent = s.roll_number || '—';
-    $('#setStuClass').textContent = `Class ${s.class_name || '—'}${s.section ? '-' + s.section : ''}`;
-    $('#setStuOpt').textContent = s.optional_subject || 'None';
-    if (!junior && s.stream) {
-      $('#setStuStream').textContent = s.stream;
-      $('#setStreamWrap').hidden = false;
-    } else {
-      $('#setStreamWrap').hidden = true;
-    }
-  }
-  applyTheme(getThemePref());
-  const m = $('#settingsModal');
-  m.hidden = false;
-  m.classList.add('open');
-  document.body.classList.add('modal-open');
-}
-function closeSettingsModal() {
-  const m = $('#settingsModal');
-  m.classList.remove('open');
-  m.hidden = true;
-  document.body.classList.remove('modal-open');
-}
-$('#settingsBtn').addEventListener('click', openSettingsModal);
-$('#settingsCloseX').addEventListener('click', closeSettingsModal);
-$('#settingsDoneBtn').addEventListener('click', closeSettingsModal);
-$('#settingsModal').addEventListener('click', e => { if (e.target === $('#settingsModal')) closeSettingsModal(); });
-$('#settingsLogoutBtn').addEventListener('click', () => {
-  closeSettingsModal();
-  signOutStudent();
-});
-
-/* ---------- Load Optional Subjects Dynamically ---------- */
-function populateOptionalSelects() {
-  const opts = state.optionalOptions;
-  const regSel = $('#regOptional');
-  const dashSel = $('#dashOptionalSelect');
-  const regVal = regSel.value;
-  const dashVal = (state.student && state.student.optional_subject) || '';
-
-  regSel.innerHTML = `<option value="">None / Not applicable</option>` +
-    opts.map(o => `<option value="${esc(o)}">${esc(o)}</option>`).join('');
-  if (opts.includes(regVal)) regSel.value = regVal;
-
-  dashSel.innerHTML = `<option value="">None</option>` +
-    opts.map(o => `<option value="${esc(o)}">${esc(o)}</option>`).join('');
-  if (dashVal && !opts.includes(dashVal)) {
-    const extra = document.createElement('option');
-    extra.value = dashVal; extra.textContent = dashVal;
-    dashSel.appendChild(extra);
-  }
-  dashSel.value = dashVal;
-}
-
-async function loadOptionalSubjects() {
-  try {
-    const { data, error } = await sb.from('subjects').select('name, stream');
-    if (error || !data) return;
-    const found = data
-      .filter(row => String(row.stream || '').trim().toLowerCase() === 'optional')
-      .map(row => String(row.name || '').trim())
-      .filter(Boolean);
-    if (found.length) {
-      const merged = Array.from(new Set([...found, ...DEFAULT_OPTIONALS])).sort();
-      state.optionalOptions = merged;
-      populateOptionalSelects();
-    }
-  } catch (_) {}
-}
-
-/* ---------- Auth Tabs ---------- */
-function switchAuthTab(mode) {
-  const isLogin = mode === 'login';
-  $('#authTabLogin').classList.toggle('active', isLogin);
-  $('#authTabReg').classList.toggle('active', !isLogin);
-  $('#loginForm').hidden = !isLogin;
-  $('#regForm').hidden = isLogin;
-  clearAlert($('#loginAlert')); clearAlert($('#regAlert'));
-}
-$('#authTabLogin').addEventListener('click', () => switchAuthTab('login'));
-$('#authTabReg').addEventListener('click', () => switchAuthTab('reg'));
-
-/* ---------- Auth Actions ---------- */
-function saveSession(stu) {
-  state.student = stu;
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(stu));
-}
-function clearSession() {
-  state.student = null;
-  localStorage.removeItem(STORAGE_KEY);
-}
-function signOutStudent() {
-  clearSession();
-  stopTimer();
-  showScreen('authView');
-  $('#loginPwd').value = '';
-}
-
-$('#loginForm').addEventListener('submit', async e => {
-  e.preventDefault();
-  clearAlert($('#loginAlert'));
-  const roll = normRoll($('#loginRoll').value);
-  const pwd = $('#loginPwd').value;
-  if (!roll || !pwd) return showAlert($('#loginAlert'), 'error', 'Enter your Roll Number and Password.');
-  const btn = $('#loginBtn'); setBusy(btn, true, 'Signing in…');
-  try {
-    const { data, error } = await sb.rpc('student_login', { p_roll_number: roll, p_password: pwd });
-    setBusy(btn, false);
-    if (error) return showAlert($('#loginAlert'), 'error', esc(error.message));
-    if (!data || !data.ok) return showAlert($('#loginAlert'), 'error', esc((data && data.message) || 'Invalid roll number or password.'));
-    const stu = data.student || data;
-    saveSession({
-      id: stu.id,
-      roll_number: stu.roll_number || roll,
-      student_name: stu.student_name || roll,
-      class_name: stu.class_name || '',
-      section: stu.section || '',
-      stream: stu.stream || '',
-      optional_subject: stu.optional_subject || ''
-    });
-    enterDashboard();
-  } catch (err) {
-    setBusy(btn, false);
-    showAlert($('#loginAlert'), 'error', 'Could not sign in. Please try again.');
-  }
-});
-
-$('#regForm').addEventListener('submit', async e => {
-  e.preventDefault();
-  clearAlert($('#regAlert'));
-  const roll = normRoll($('#regRoll').value);
-  const scholar = $('#regScholar').value.trim().toUpperCase();
-  const optional_subject = $('#regOptional').value.trim() || null;
-  const pwd = $('#regPwd').value;
-  const pwd2 = $('#regPwd2').value;
-  if (!roll || !scholar) return showAlert($('#regAlert'), 'error', 'Roll Number and Scholar Number are required.');
-  if (pwd.length < 4) return showAlert($('#regAlert'), 'error', 'Password must be at least 4 characters.');
-  if (pwd !== pwd2) return showAlert($('#regAlert'), 'error', 'Passwords do not match.');
-  const btn = $('#regBtn'); setBusy(btn, true, 'Registering…');
-  try {
-    const { data, error } = await sb.rpc('student_register', {
-      p_roll_number: roll,
-      p_scholar_no: scholar,
-      p_password: pwd,
-      p_optional_subject: optional_subject
-    });
-    setBusy(btn, false);
-    if (error) return showAlert($('#regAlert'), 'error', esc(error.message));
-    if (!data || !data.ok) return showAlert($('#regAlert'), 'error', esc((data && data.message) || 'Registration failed. Check your Roll & Scholar Number.'));
-    const stu = data.student || data;
-    saveSession({
-      id: stu.id,
-      roll_number: stu.roll_number || roll,
-      student_name: stu.student_name || roll,
-      class_name: stu.class_name || '',
-      section: stu.section || '',
-      stream: stu.stream || '',
-      optional_subject: stu.optional_subject || optional_subject || ''
-    });
-    toast('Registration successful!', 'success');
-    enterDashboard();
-  } catch (err) {
-    setBusy(btn, false);
-    showAlert($('#regAlert'), 'error', 'Could not register. Please try again.');
-  }
-});
-
-$('#logoutBtn').addEventListener('click', signOutStudent);
-
-/* ---------- Dashboard Tabs ---------- */
-$$('.tab').forEach(t => t.addEventListener('click', () => {
-  $$('.tab').forEach(x => x.classList.toggle('active', x === t));
-  $('#panel-tests').hidden = t.dataset.tab !== 'tests';
-  $('#panel-results').hidden = t.dataset.tab !== 'results';
-  $('#panel-malang').hidden = t.dataset.tab !== 'malang';
-  if (t.dataset.tab === 'malang') loadMalangLedger();
-}));
-
-$('#dashOptionalSelect').addEventListener('change', async e => {
-  if (!state.student) return;
-  const val = e.target.value.trim();
-  const prev = state.student.optional_subject || '';
-  try {
-    const { data, error } = await sb.rpc('student_set_optional_subject', {
-      p_roll_number: state.student.roll_number,
-      p_optional_subject: val || null
-    });
-    if (error || (data && !data.ok)) {
-      e.target.value = prev;
-      return toast((error && error.message) || (data && data.message) || 'Could not update optional subject.', 'error');
-    }
-    state.student.optional_subject = val;
-    saveSession(state.student);
-    toast(val ? `Optional subject set to ${val}` : 'Optional subject cleared', 'success');
-    loadDashboardData();
-  } catch (_) {
-    e.target.value = prev;
-    toast('Could not update optional subject.', 'error');
-  }
-});
-
-async function enterDashboard() {
-  const s = state.student;
-  const junior = isBelow11th(s.class_name);
-  $('#stuPill').textContent = `${s.student_name} (${s.roll_number})`;
-  const parts = [`Class ${s.class_name || '—'}${s.section ? '-' + s.section : ''}`];
-  if (!junior && s.stream) parts.push(s.stream);
-  $('#dashSubtitle').textContent = parts.join(' · ');
-  populateOptionalSelects();
-  showScreen('dashView');
-  await Promise.all([loadDashboardData(), loadMalangLedger()]);
-}
-
-async function loadDashboardData() {
-  clearAlert($('#testsAlert'));
-  const s = state.student;
-  const junior = isBelow11th(s.class_name);
-  const sStream = (s.stream || '').trim().toLowerCase();
-  const sOpt = (s.optional_subject || '').trim().toLowerCase();
-
-  const [qRes, subRes] = await Promise.all([
-    sb.from('quizzes')
-      .select('*, questions(count)')
-      .eq('is_active', true)
-      .order('created_at', { ascending: false }),
-    sb.from('submissions')
-      .select('id, quiz_id, score, total_questions, answers, submitted_at, quizzes(title, subject)')
-      .eq('roll_number', s.roll_number)
-      .order('submitted_at', { ascending: false })
-  ]);
-  if (qRes.error) return showAlert($('#testsAlert'), 'error', esc(qRes.error.message));
-  if (subRes.error) return showAlert($('#testsAlert'), 'error', esc(subRes.error.message));
-
-  state.submissions = subRes.data || [];
-  const submittedIds = new Set(state.submissions.map(x => x.quiz_id));
-
-  state.quizzes = (qRes.data || [])
-    .filter(q => {
-      const matchClass = !q.class_name || q.class_name === s.class_name;
-      if (!matchClass) return false;
-
-      const qStream = (q.stream || '').trim().toLowerCase();
-      const qSubj = (q.subject || '').trim().toLowerCase();
-
-      if (qStream === 'optional') {
-        return !!sOpt && qSubj === sOpt;
+    function refreshIcons() {
+      if (window.lucide && typeof window.lucide.createIcons === 'function') {
+        window.lucide.createIcons();
       }
-
-      if (junior) return true;
-
-      return (
-        !qStream ||
-        !sStream ||
-        qStream === sStream ||
-        ['common', 'all', 'general'].includes(qStream)
-      );
-    })
-    .map(q => ({
-      ...q,
-      qCount: (q.questions && q.questions[0] && q.questions[0].count) || 0,
-      alreadyDone: submittedIds.has(q.id),
-      expired: !!(q.expires_at && new Date(q.expires_at) <= new Date())
-    }))
-    .filter(q => q.qCount > 0);
-
-  renderTestsGrid();
-  renderMyResults();
-}
-
-$('#refreshTestsBtn').addEventListener('click', loadDashboardData);
-
-function renderTestsGrid() {
-  const grid = $('#testsGrid');
-  if (!state.quizzes.length) {
-    grid.innerHTML = `<div class="card empty" style="grid-column:1/-1"><h3>No active tests right now</h3><p>Check back later when your teacher activates a new test.</p></div>`;
-    return;
-  }
-  grid.innerHTML = state.quizzes.map(q => {
-    let badge = '<span class="badge badge-dot badge-green">Live</span>';
-    let btnHtml = `<button class="btn btn-primary btn-block" data-start="${q.id}">Start Test →</button>`;
-    if (q.alreadyDone) {
-      badge = '<span class="badge badge-blue">Submitted</span>';
-      btnHtml = `<button class="btn btn-block" disabled>Already Completed</button>`;
-    } else if (q.expired) {
-      badge = '<span class="badge badge-gray">Expired</span>';
-      btnHtml = `<button class="btn btn-block" disabled>Closed</button>`;
     }
-    return `
-      <article class="card test-card">
-        <div class="row" style="justify-content:space-between;align-items:flex-start">
-          <span class="badge badge-blue">${esc(q.subject)}</span>
-          ${badge}
-        </div>
-        <div class="test-title">${esc(q.title)}</div>
-        <div class="test-meta">
-          <span>${q.qCount} question${q.qCount === 1 ? '' : 's'}</span>
-          <span>${q.duration_minutes ? q.duration_minutes + ' min' : 'No time limit'}</span>
-          ${q.expires_at ? `<span>Closes: ${fmtDateTime(q.expires_at)}</span>` : ''}
-        </div>
-        <div class="spacer"></div>
-        ${btnHtml}
-      </article>`;
-  }).join('');
-}
 
-$('#testsGrid').addEventListener('click', e => {
-  const b = e.target.closest('[data-start]');
-  if (b) startQuiz(b.dataset.start);
-});
-
-function renderMyResults() {
-  const body = $('#myResultsBody');
-  if (!state.submissions.length) {
-    body.innerHTML = `<tr><td colspan="6"><div class="empty"><h3>No submissions yet</h3><p>Complete a test to see your score here.</p></div></td></tr>`;
-    return;
-  }
-  body.innerHTML = state.submissions.map(r => {
-    const p = pct(r.score, r.total_questions);
-    const title = (r.quizzes && r.quizzes.title) || 'Test';
-    const subject = (r.quizzes && r.quizzes.subject) || '—';
-    return `
-      <tr>
-        <td><span class="badge badge-blue">${esc(subject)}</span></td>
-        <td><strong>${esc(title)}</strong></td>
-        <td><strong>${r.score}</strong> / ${r.total_questions}</td>
-        <td class="hide-sm">${p}% <span class="pct-bar"><i style="width:${p}%"></i></span></td>
-        <td class="muted">${fmtDateTime(r.submitted_at)}</td>
-        <td class="right"><button type="button" class="btn btn-sm btn-blue" data-review="${esc(r.id)}">View Review</button></td>
-      </tr>`;
-  }).join('');
-}
-
-$('#myResultsBody').addEventListener('click', async e => {
-  const btn = e.target.closest('[data-review]');
-  if (!btn) return;
-  const sub = state.submissions.find(x => x.id === btn.dataset.review);
-  if (!sub) return;
-  setBusy(btn, true, 'Loading…');
-  const { data: questions, error } = await sb.from('questions')
-    .select('id, question_text, image_url, option_a, option_b, option_c, option_d, correct_option')
-    .eq('quiz_id', sub.quiz_id)
-    .order('created_at');
-  setBusy(btn, false);
-  if (error || !questions || !questions.length) {
-    return toast('Could not load answer review for this test.', 'error');
-  }
-  const title = (sub.quizzes && sub.quizzes.title) || 'Test';
-  const subject = (sub.quizzes && sub.quizzes.subject) || 'Subject';
-  renderSummaryAndReview({
-    heading: 'Answer Review',
-    subtitle: `${subject} — ${title}`,
-    questions,
-    answers: sub.answers || {},
-    score: sub.score
-  });
-});
-
-/* ---------- MALANG ’26 Event Status & Public Expense Ledger ---------- */
-function syncAdminUI() {
-  const unlocked = !!state.isAdmin;
-  $('#adminLedgerBox').hidden = !unlocked;
-  $('#adminActionsHeader').hidden = !unlocked;
-  $('#openAdminBtn').hidden = unlocked;
-  $('#adminStatusBadge').className = unlocked ? 'badge badge-green' : 'badge badge-gray';
-  $('#adminStatusBadge').textContent = unlocked ? 'Admin Unlocked' : 'Read-Only View';
-  $('#ledgerAccessMode').textContent = unlocked ? 'Admin Edit Enabled' : 'View Only (Admin Edit Only)';
-  renderLedgerTable();
-}
-
-function openAdminModal() {
-  clearAlert($('#adminUnlockAlert'));
-  $('#adminPassInput').value = '';
-  const m = $('#adminModal');
-  m.hidden = false;
-  m.classList.add('open');
-  document.body.classList.add('modal-open');
-  setTimeout(() => $('#adminPassInput').focus(), 40);
-}
-function closeAdminModal() {
-  const m = $('#adminModal');
-  m.classList.remove('open');
-  m.hidden = true;
-  document.body.classList.remove('modal-open');
-}
-$('#openAdminBtn').addEventListener('click', openAdminModal);
-$('#adminCloseX').addEventListener('click', closeAdminModal);
-$('#adminCancelBtn').addEventListener('click', closeAdminModal);
-$('#adminModal').addEventListener('click', e => { if (e.target === $('#adminModal')) closeAdminModal(); });
-
-$('#adminUnlockForm').addEventListener('submit', e => {
-  e.preventDefault();
-  clearAlert($('#adminUnlockAlert'));
-  const pass = $('#adminPassInput').value;
-  if (!pass || pass !== ADMIN_PASSCODE) {
-    return showAlert($('#adminUnlockAlert'), 'error', 'Incorrect admin password.');
-  }
-  state.isAdmin = true;
-  try { sessionStorage.setItem(ADMIN_SESSION_KEY, '1'); } catch (_) {}
-  closeAdminModal();
-  syncAdminUI();
-  toast('Admin controls unlocked.', 'success');
-});
-
-$('#adminSignOutBtn').addEventListener('click', () => {
-  state.isAdmin = false;
-  try { sessionStorage.removeItem(ADMIN_SESSION_KEY); } catch (_) {}
-  resetExpenseForm();
-  syncAdminUI();
-  toast('Admin mode locked (Read-Only).', 'info');
-});
-
-function renderEventBanner() {
-  const ev = state.eventInfo || {};
-  $('#eventHeadline').textContent = ev.status_headline || 'Official website is live & event date announced!';
-  $('#eventDetails').textContent = ev.status_details || 'All event updates and expense entries are published here transparently.';
-  if (ev.event_date) {
-    $('#eventDateBadge').className = 'badge badge-green';
-    $('#eventDateBadge').textContent = `Date: ${fmtDateTime(ev.event_date)}`;
-  } else {
-    $('#eventDateBadge').className = 'badge badge-amber';
-    $('#eventDateBadge').textContent = 'Date: Announced on Website';
-  }
-  const url = String(ev.website_url || '').trim();
-  if (url && /^https?:\/\//i.test(url)) {
-    $('#eventWebsiteLink').href = url;
-    $('#eventLinkWrap').hidden = false;
-  } else {
-    $('#eventLinkWrap').hidden = true;
-  }
-
-  $('#evtHeadlineInput').value = ev.status_headline || '';
-  $('#evtDetailsInput').value = ev.status_details || '';
-  $('#evtUrlInput').value = ev.website_url || '';
-  if (ev.event_date) {
-    const d = new Date(ev.event_date);
-    if (!isNaN(d.getTime())) {
-      const localISO = new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
-      $('#evtDateInput').value = localISO;
-    }
-  } else {
-    $('#evtDateInput').value = '';
-  }
-}
-
-function renderLedgerTable() {
-  const rows = state.expenses || [];
-  const total = rows.reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
-  $('#ledgerTotalAmount').textContent = fmtINR(total);
-  $('#ledgerEntryCount').textContent = String(rows.length);
-
-  const cols = state.isAdmin ? 5 : 4;
-  const body = $('#ledgerTableBody');
-  if (!rows.length) {
-    body.innerHTML = `<tr><td colspan="${cols}"><div class="empty"><h3>No expenses recorded yet</h3><p>Public expense entries will appear here as added by admin.</p></div></td></tr>`;
-    return;
-  }
-
-  body.innerHTML = rows.map(item => {
-    const adminCell = state.isAdmin
-      ? `<td class="right">
-          <div class="row" style="justify-content:flex-end;gap:6px">
-            <button type="button" class="btn btn-sm btn-blue" data-edit-exp="${esc(item.id)}">Edit</button>
-            <button type="button" class="btn btn-sm btn-danger" data-del-exp="${esc(item.id)}">Delete</button>
-          </div>
-        </td>`
-      : '';
-    return `
-      <tr>
-        <td class="muted">${fmtDateTime(item.created_at)}</td>
-        <td>
-          <strong>${esc(item.title)}</strong>
-          ${item.note ? `<div class="hint">${esc(item.note)}</div>` : ''}
-        </td>
-        <td><span class="badge badge-blue">${esc(item.category || 'General')}</span></td>
-        <td class="right mono"><strong>${fmtINR(item.amount)}</strong></td>
-        ${adminCell}
-      </tr>`;
-  }).join('');
-}
-
-async function loadMalangLedger() {
-  clearAlert($('#ledgerAlert'));
-  try {
-    const [evRes, expRes] = await Promise.all([
-      sb.from('malang_event_info').select('*').eq('id', 1).maybeSingle(),
-      sb.from('malang_expenses').select('*').order('created_at', { ascending: false })
-    ]);
-    if (evRes.data) {
-      state.eventInfo = evRes.data;
-    }
-    renderEventBanner();
-
-    if (expRes.error) {
-      showAlert($('#ledgerAlert'), 'error', esc(expRes.error.message));
-      state.expenses = [];
-      renderLedgerTable();
-      return;
-    }
-    state.expenses = expRes.data || [];
-    renderLedgerTable();
-  } catch (_) {
-    showAlert($('#ledgerAlert'), 'error', 'Could not load MALANG ’26 ledger.');
-  }
-}
-
-$('#refreshLedgerBtn').addEventListener('click', loadMalangLedger);
-
-function resetExpenseForm() {
-  $('#editExpenseId').value = '';
-  $('#expTitle').value = '';
-  $('#expCategory').value = 'General';
-  $('#expAmount').value = '';
-  $('#expNote').value = '';
-  $('#expenseFormTitle').textContent = 'Add Expense Entry (Admin)';
-  $('#saveExpenseBtn').textContent = 'Save Expense';
-  $('#cancelEditExpenseBtn').hidden = true;
-  clearAlert($('#expenseFormAlert'));
-}
-$('#cancelEditExpenseBtn').addEventListener('click', resetExpenseForm);
-
-$('#expenseForm').addEventListener('submit', async e => {
-  e.preventDefault();
-  if (!state.isAdmin) return;
-  clearAlert($('#expenseFormAlert'));
-
-  const editId = $('#editExpenseId').value.trim();
-  const title = $('#expTitle').value.trim();
-  const category = $('#expCategory').value.trim() || 'General';
-  const amount = parseFloat($('#expAmount').value);
-  const note = $('#expNote').value.trim();
-
-  if (!title) return showAlert($('#expenseFormAlert'), 'error', 'Item / expense name is required.');
-  if (isNaN(amount) || amount < 0) return showAlert($('#expenseFormAlert'), 'error', 'Enter a valid amount (0 or more).');
-
-  const btn = $('#saveExpenseBtn');
-  setBusy(btn, true, 'Saving…');
-  try {
-    const payload = { title, category, amount, note, updated_at: new Date().toISOString() };
-    const res = editId
-      ? await sb.from('malang_expenses').update(payload).eq('id', editId)
-      : await sb.from('malang_expenses').insert({ title, category, amount, note });
-    setBusy(btn, false);
-    if (res.error) return showAlert($('#expenseFormAlert'), 'error', esc(res.error.message));
-
-    toast(editId ? 'Expense updated!' : 'Expense added to ledger!', 'success');
-    resetExpenseForm();
-    loadMalangLedger();
-  } catch (_) {
-    setBusy(btn, false);
-    showAlert($('#expenseFormAlert'), 'error', 'Could not save expense entry.');
-  }
-});
-
-$('#ledgerTableBody').addEventListener('click', async e => {
-  if (!state.isAdmin) return;
-  const editBtn = e.target.closest('[data-edit-exp]');
-  if (editBtn) {
-    const row = state.expenses.find(x => String(x.id) === String(editBtn.dataset.editExp));
-    if (!row) return;
-    $('#editExpenseId').value = row.id;
-    $('#expTitle').value = row.title || '';
-    $('#expCategory').value = row.category || 'General';
-    $('#expAmount').value = row.amount ?? '';
-    $('#expNote').value = row.note || '';
-    $('#expenseFormTitle').textContent = 'Edit Expense Entry (Admin)';
-    $('#saveExpenseBtn').textContent = 'Update Expense';
-    $('#cancelEditExpenseBtn').hidden = false;
-    $('#expTitle').focus();
-    return;
-  }
-
-  const delBtn = e.target.closest('[data-del-exp]');
-  if (delBtn) {
-    const id = delBtn.dataset.delExp;
-    if (!confirm('Delete this expense entry?')) return;
-    setBusy(delBtn, true, 'Deleting…');
-    const { error } = await sb.from('malang_expenses').delete().eq('id', id);
-    setBusy(delBtn, false);
-    if (error) return toast(error.message, 'error');
-    if ($('#editExpenseId').value === id) resetExpenseForm();
-    toast('Expense deleted.', 'success');
-    loadMalangLedger();
-  }
-});
-
-$('#eventStatusForm').addEventListener('submit', async e => {
-  e.preventDefault();
-  if (!state.isAdmin) return;
-  const headline = $('#evtHeadlineInput').value.trim();
-  const details = $('#evtDetailsInput').value.trim();
-  const url = $('#evtUrlInput').value.trim();
-  const dtVal = $('#evtDateInput').value;
-  const eventDate = dtVal ? new Date(dtVal).toISOString() : null;
-
-  const btn = $('#saveEventBtn');
-  setBusy(btn, true, 'Updating…');
-  const { error } = await sb.from('malang_event_info').upsert({
-    id: 1,
-    status_headline: headline || 'Official website is live & event date announced!',
-    status_details: details,
-    event_date: eventDate,
-    website_url: url,
-    updated_at: new Date().toISOString()
-  });
-  setBusy(btn, false);
-  if (error) return toast(error.message, 'error');
-  toast('MALANG ’26 event status updated!', 'success');
-  loadMalangLedger();
-});
-
-/* ---------- Summary & Answer Review ---------- */
-function renderSummaryAndReview({ heading, subtitle, questions, answers, score }) {
-  const total = questions.length;
-  let correctCount = 0;
-  let wrongCount = 0;
-  let skippedCount = 0;
-
-  const cardsHtml = questions.map((q, idx) => {
-    const userChoice = String(answers[q.id] || '').toUpperCase();
-    const rightChoice = String(q.correct_option || '').toUpperCase();
-    const isSkipped = !userChoice;
-    const isCorrect = !isSkipped && userChoice === rightChoice;
-
-    if (isSkipped) skippedCount++;
-    else if (isCorrect) correctCount++;
-    else wrongCount++;
-
-    const cardCls = isSkipped ? 'is-skipped' : (isCorrect ? 'is-correct' : 'is-wrong');
-    const statusBadge = isSkipped
-      ? '<span class="badge badge-amber">Not Answered</span>'
-      : (isCorrect ? '<span class="badge badge-green">✓ Correct</span>' : '<span class="badge badge-red">✕ Wrong</span>');
-
-    const optsHtml = LETTERS.map(L => {
-      const label = q['option_' + L.toLowerCase()] || `Option ${L}`;
-      const isRightOpt = L === rightChoice;
-      const isUserOpt = L === userChoice;
-      let cls = '';
-      let tag = '';
-      if (isRightOpt && isUserOpt) {
-        cls = 'opt-right';
-        tag = 'Your Answer · Correct';
-      } else if (isRightOpt) {
-        cls = 'opt-right';
-        tag = 'Correct Answer';
-      } else if (isUserOpt && !isRightOpt) {
-        cls = 'opt-wrong';
-        tag = 'Your Answer';
+    // ==========================================
+    // APPLICATION STATE
+    // ==========================================
+    const loadStorage = (key, fallback = []) => {
+      try {
+        const raw = localStorage.getItem(key);
+        return raw ? JSON.parse(raw) : fallback;
+      } catch {
+        return fallback;
       }
-      return `<div class="rev-opt ${cls}">
-        <span class="opt-letter">${L}</span>
-        <span class="opt-text">${esc(label)}</span>
-        ${tag ? `<span class="rev-tag">${tag}</span>` : ''}
-      </div>`;
-    }).join('');
+    };
 
-    const imgHtml = q.image_url
-      ? `<div class="q-img-wrap" data-zoom="${esc(q.image_url)}" style="margin-bottom:12px"><img src="${esc(q.image_url)}" alt="Question ${idx + 1} image"></div>`
-      : '';
-
-    const noteHtml = isSkipped
-      ? `<div class="rev-note">You skipped this question. Correct answer: <strong>Option ${esc(rightChoice)}</strong></div>`
-      : (!isCorrect ? `<div class="rev-note">You selected <strong>Option ${esc(userChoice)}</strong> · Correct answer: <strong>Option ${esc(rightChoice)}</strong></div>` : '');
-
-    return `<article class="card review-card ${cardCls}">
-      <div class="review-q-head">
-        <span class="q-num-badge">Q${idx + 1}</span>
-        ${statusBadge}
-      </div>
-      ${imgHtml}
-      ${q.question_text ? `<div class="review-q-text">${esc(q.question_text)}</div>` : ''}
-      <div class="review-opts">${optsHtml}</div>
-      ${noteHtml}
-    </article>`;
-  }).join('');
-
-  const finalScore = typeof score === 'number' ? score : correctCount;
-  $('#sumHeading').textContent = heading || 'Test Submitted!';
-  $('#sumScore').textContent = `${finalScore}/${total}`;
-  $('#sumPct').textContent = `${pct(finalScore, total)}%`;
-  $('#sumTestTitle').textContent = subtitle || '';
-  $('#sumTotal').textContent = total;
-  $('#sumCorrect').textContent = correctCount;
-  $('#sumWrong').textContent = wrongCount;
-  $('#sumSkipped').textContent = skippedCount;
-  $('#reviewList').innerHTML = cardsHtml;
-  showScreen('summaryView');
-}
-
-/* ---------- Live Quiz Runner ---------- */
-async function startQuiz(quizId) {
-  const quiz = state.quizzes.find(q => q.id === quizId);
-  if (!quiz || quiz.alreadyDone || quiz.expired) return;
-  const { data, error } = await sb.from('questions')
-    .select('id, question_text, image_url, option_a, option_b, option_c, option_d, correct_option')
-    .eq('quiz_id', quizId)
-    .order('created_at');
-  if (error || !data || !data.length) return toast('Could not load questions.', 'error');
-
-  state.activeQuiz = quiz;
-  state.questions = data;
-  state.answers = {};
-  state.currentIndex = 0;
-  state.submitting = false;
-
-  $('#qrTitle').textContent = quiz.title;
-  $('#qrSub').textContent = `${quiz.subject} · ${data.length} questions`;
-  showScreen('quizView');
-  renderQuestion();
-  renderPalette();
-
-  stopTimer();
-  if (quiz.duration_minutes) {
-    state.secondsLeft = quiz.duration_minutes * 60;
-    $('#qrTimer').hidden = false;
-    updateTimerDisplay();
-    state.timerHandle = setInterval(() => {
-      state.secondsLeft--;
-      updateTimerDisplay();
-      if (state.secondsLeft <= 0) {
-        stopTimer();
-        toast('Time is up! Submitting your test…', 'error');
-        submitQuiz();
+    const saveStorage = (key, data) => {
+      try {
+        localStorage.setItem(key, JSON.stringify(data));
+      } catch (e) {
+        console.error('Storage error:', e);
       }
-    }, 1000);
-  } else {
-    $('#qrTimer').hidden = true;
-  }
-}
+    };
 
-function stopTimer() {
-  if (state.timerHandle) { clearInterval(state.timerHandle); state.timerHandle = null; }
-}
-function updateTimerDisplay() {
-  const el = $('#qrTimer');
-  el.textContent = fmtTimer(Math.max(0, state.secondsLeft));
-  el.classList.toggle('warn', state.secondsLeft <= 60);
-}
+    const loadSiteConfig = () => {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEYS.siteConfig);
+        return raw ? { ...DEFAULT_SITE_CONFIG, ...JSON.parse(raw) } : { ...DEFAULT_SITE_CONFIG };
+      } catch {
+        return { ...DEFAULT_SITE_CONFIG };
+      }
+    };
 
-function renderQuestion() {
-  const q = state.questions[state.currentIndex];
-  const total = state.questions.length;
-  $('#qrQNum').textContent = `Question ${state.currentIndex + 1} of ${total}`;
+    const state = {
+      activeView: 'home',
+      adminTab: 'overview',
+      isAdminAuth: false,
+      adminEmail: '',
+      mobileMenuOpen: false,
 
-  if (q.image_url) {
-    $('#qrImg').src = q.image_url;
-    $('#qrImgWrap').hidden = false;
-  } else {
-    $('#qrImgWrap').hidden = true;
-  }
+      siteConfig: loadSiteConfig(),
+      registrations: loadStorage(STORAGE_KEYS.registrations, []),
+      feedbacks: loadStorage(STORAGE_KEYS.feedback, []),
 
-  if (q.question_text) {
-    $('#qrText').textContent = q.question_text;
-    $('#qrText').hidden = false;
-  } else {
-    $('#qrText').hidden = true;
-  }
+      publicStatusSearch: '',
+      publicPaymentFilter: 'All',
+      adminSearchQuery: '',
+      adminPaymentFilter: 'All',
+      feedbackRating: 5,
 
-  const chosen = state.answers[q.id] || '';
-  $('#qrOptions').innerHTML = LETTERS.map(L => {
-    const label = q['option_' + L.toLowerCase()] || `Option ${L}`;
-    return `<button type="button" class="opt-choice ${chosen === L ? 'selected' : ''}" data-opt="${L}">
-      <span class="opt-letter">${L}</span>
-      <span>${esc(label)}</span>
-    </button>`;
-  }).join('');
+      modal: null,
+      selectedRegistration: null,
+    };
 
-  $('#qrPrevBtn').disabled = state.currentIndex === 0;
-  $('#qrNextBtn').textContent = state.currentIndex === total - 1 ? 'Review & Finish' : 'Next →';
-  const ansCount = Object.keys(state.answers).length;
-  $('#qrProgressText').textContent = `${ansCount} of ${total} answered`;
-}
+    let countdownInterval = null;
+    let realtimeChannel = null;
 
-function renderPalette() {
-  const total = state.questions.length;
-  const ansCount = Object.keys(state.answers).length;
-  $('#palCountBadge').textContent = `${ansCount} / ${total}`;
-  $('#paletteGrid').innerHTML = state.questions.map((q, i) => {
-    const cls = ['pal-btn'];
-    if (state.answers[q.id]) cls.push('answered');
-    if (i === state.currentIndex) cls.push('current');
-    return `<button type="button" class="${cls.join(' ')}" data-jump="${i}">${i + 1}</button>`;
-  }).join('');
-}
+    // ==========================================
+    // SUPABASE GLOBAL SYNC
+    // ==========================================
+    async function loadGlobalDataFromSupabase() {
+      if (!supabaseClient) return;
+      try {
+        const { data: cfgRow, error: cfgErr } = await supabaseClient
+          .from('site_config')
+          .select('config')
+          .eq('id', 1)
+          .maybeSingle();
+        if (!cfgErr && cfgRow && cfgRow.config) {
+          state.siteConfig = { ...DEFAULT_SITE_CONFIG, ...cfgRow.config };
+          saveStorage(STORAGE_KEYS.siteConfig, state.siteConfig);
+        }
 
-$('#qrOptions').addEventListener('click', e => {
-  const b = e.target.closest('[data-opt]');
-  if (!b) return;
-  const q = state.questions[state.currentIndex];
-  state.answers[q.id] = b.dataset.opt;
-  renderQuestion();
-  renderPalette();
-});
-$('#qrClearBtn').addEventListener('click', () => {
-  const q = state.questions[state.currentIndex];
-  delete state.answers[q.id];
-  renderQuestion();
-  renderPalette();
-});
-$('#qrPrevBtn').addEventListener('click', () => {
-  if (state.currentIndex > 0) { state.currentIndex--; renderQuestion(); renderPalette(); }
-});
-$('#qrNextBtn').addEventListener('click', () => {
-  if (state.currentIndex < state.questions.length - 1) {
-    state.currentIndex++; renderQuestion(); renderPalette();
-  } else {
-    openSubmitModal();
-  }
-});
-$('#paletteGrid').addEventListener('click', e => {
-  const b = e.target.closest('[data-jump]');
-  if (!b) return;
-  state.currentIndex = Number(b.dataset.jump);
-  renderQuestion(); renderPalette();
-});
+        const { data: regRows, error: regErr } = await supabaseClient
+          .from('registrations')
+          .select('*')
+          .order('created_at', { ascending: false });
+        if (!regErr && Array.isArray(regRows)) {
+          state.registrations = regRows.map((r) => {
+            const totalAmount = Math.max(0, Number(r.total_amount) || 0);
+            const paidAmount = Math.max(0, Number(r.paid_amount) || 0);
+            return {
+              id: r.id,
+              participantName: r.participant_name || '',
+              phone: r.phone || '',
+              registrationStatus: r.registration_status || 'Registered',
+              paymentStatus: r.payment_status || computePaymentStatus(totalAmount, paidAmount),
+              totalAmount,
+              paidAmount,
+              notes: r.notes || '',
+              createdAt: r.created_at,
+            };
+          });
+          saveStorage(STORAGE_KEYS.registrations, state.registrations);
+        }
 
-/* Image Zoom (works for Quiz Runner & Answer Review) */
-document.addEventListener('click', e => {
-  const z = e.target.closest('[data-zoom]');
-  if (z) {
-    $('#zoomImg').src = z.dataset.zoom;
-    const m = $('#zoomModal'); m.hidden = false; m.classList.add('open');
-  }
-});
-$('#qrImgWrap').addEventListener('click', () => {
-  $('#zoomImg').src = $('#qrImg').src;
-  const m = $('#zoomModal'); m.hidden = false; m.classList.add('open');
-});
-function closeZoom() { const m = $('#zoomModal'); m.classList.remove('open'); m.hidden = true; }
-$('#zoomCloseBtn').addEventListener('click', closeZoom);
-$('#zoomStage').addEventListener('click', e => { if (e.target === $('#zoomStage')) closeZoom(); });
+        const { data: fbRows, error: fbErr } = await supabaseClient
+          .from('feedback')
+          .select('*')
+          .order('created_at', { ascending: false });
+        if (!fbErr && Array.isArray(fbRows)) {
+          state.feedbacks = fbRows.map((f) => ({
+            id: f.id,
+            studentName: f.student_name,
+            rating: f.rating,
+            comment: f.comment,
+            status: f.status,
+            createdAt: f.created_at,
+          }));
+          saveStorage(STORAGE_KEYS.feedback, state.feedbacks);
+        }
 
-/* Submit Modal */
-function openSubmitModal() {
-  const total = state.questions.length;
-  const answered = Object.keys(state.answers).length;
-  const left = total - answered;
-  $('#submitModalMsg').textContent = `You have answered ${answered} out of ${total} questions.`;
-  const warn = $('#submitUnansweredWarn');
-  if (left > 0) {
-    warn.textContent = `${left} question${left === 1 ? ' is' : 's are'} still unanswered.`;
-    warn.hidden = false;
-  } else {
-    warn.hidden = true;
-  }
-  const m = $('#submitModal'); m.hidden = false; m.classList.add('open');
-}
-function closeSubmitModal() { const m = $('#submitModal'); m.classList.remove('open'); m.hidden = true; }
-$('#qrSubmitTopBtn').addEventListener('click', openSubmitModal);
-$('#qrSubmitSideBtn').addEventListener('click', openSubmitModal);
-$('#submitCancelBtn').addEventListener('click', closeSubmitModal);
-$('#submitConfirmBtn').addEventListener('click', () => { closeSubmitModal(); submitQuiz(); });
+        render();
+      } catch (err) {
+        console.error('Supabase sync error:', err);
+      }
+    }
 
-async function submitQuiz() {
-  if (state.submitting) return;
-  state.submitting = true;
-  stopTimer();
+    function subscribeRealtime() {
+      if (!supabaseClient || realtimeChannel) return;
+      try {
+        realtimeChannel = supabaseClient
+          .channel('after-party-registrations-global')
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'site_config' }, () => {
+            loadGlobalDataFromSupabase();
+          })
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'registrations' }, () => {
+            loadGlobalDataFromSupabase();
+          })
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'feedback' }, () => {
+            loadGlobalDataFromSupabase();
+          })
+          .subscribe();
+      } catch (err) {
+        console.error('Realtime subscription failed:', err);
+      }
+    }
 
-  const total = state.questions.length;
-  let score = 0;
-  state.questions.forEach(q => {
-    if (state.answers[q.id] && state.answers[q.id] === q.correct_option) score++;
-  });
+    // ==========================================
+    // UTILITY HELPERS
+    // ==========================================
+    const escapeHtml = (str = '') =>
+      String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
 
-  const payload = {
-    quiz_id: state.activeQuiz.id,
-    roll_number: state.student.roll_number,
-    student_name: state.student.student_name,
-    answers: state.answers,
-    score,
-    total_questions: total
-  };
+    const formatINR = (val) => {
+      const num = Number(val) || 0;
+      return '₹' + num.toLocaleString('en-IN', { maximumFractionDigits: 2 });
+    };
 
-  const btn = $('#submitConfirmBtn');
-  setBusy(btn, true, 'Submitting…');
-  const { error } = await sb.from('submissions').insert(payload);
-  setBusy(btn, false);
+    const computePaymentStatus = (totalAmt, paidAmt) => {
+      const total = Math.max(0, Number(totalAmt) || 0);
+      const paid = Math.max(0, Number(paidAmt) || 0);
+      if (total > 0 && paid >= total) return 'Done';
+      if (total === 0 && paid > 0) return 'Done';
+      return 'Not Done';
+    };
 
-  if (error) {
-    state.submitting = false;
-    return toast(error.code === '23505' ? 'You have already submitted this test.' : error.message, 'error');
-  }
+    const getPaymentBadgeClasses = (status) => {
+      if (status === 'Done') {
+        return 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/35';
+      }
+      return 'bg-rose-500/15 text-rose-300 border border-rose-500/35';
+    };
 
-  renderSummaryAndReview({
-    heading: 'Test Submitted!',
-    subtitle: `${state.activeQuiz.subject} — ${state.activeQuiz.title}`,
-    questions: state.questions,
-    answers: state.answers,
-    score
-  });
-}
+    const getRegBadgeClasses = (status) => {
+      if (status === 'Registered') {
+        return 'bg-violet-500/15 text-violet-300 border border-violet-500/35';
+      }
+      return 'bg-amber-500/15 text-amber-300 border border-amber-500/35';
+    };
 
-$('#sumBackBtn').addEventListener('click', () => enterDashboard());
-$('#sumBackBottomBtn').addEventListener('click', () => enterDashboard());
+    const copyTextToClipboard = (text, onSuccess) => {
+      const textarea = document.createElement('textarea');
+      textarea.value = text;
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      try {
+        document.execCommand('copy');
+        if (onSuccess) onSuccess();
+      } catch {
+        showToast('Unable to copy automatically.', 'error');
+      }
+      document.body.removeChild(textarea);
+    };
 
-/* ---------- Init ---------- */
-function init() {
-  applyTheme(getThemePref());
-  try {
-    state.isAdmin = sessionStorage.getItem(ADMIN_SESSION_KEY) === '1';
-  } catch (_) {}
-  syncAdminUI();
-  sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-  loadOptionalSubjects();
-  try {
-    const saved = localStorage.getItem(STORAGE_KEY);
-    if (saved) {
-      state.student = JSON.parse(saved);
-      if (state.student && state.student.roll_number) {
-        enterDashboard();
+    const showToast = (message, type = 'success') => {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      const colorClasses =
+        type === 'error'
+          ? 'bg-rose-950/90 border-rose-500/40 text-rose-100'
+          : type === 'info'
+          ? 'bg-blue-950/90 border-blue-500/40 text-blue-100'
+          : 'bg-emerald-950/90 border-emerald-500/40 text-emerald-100';
+      const iconName = type === 'error' ? 'alert-circle' : 'check-circle-2';
+      const iconColor = type === 'error' ? 'text-rose-400' : type === 'info' ? 'text-blue-400' : 'text-emerald-400';
+
+      toast.className = `pointer-events-auto flex items-center gap-3 px-4 py-3 rounded-2xl backdrop-blur-xl border shadow-2xl animate-fade-in ${colorClasses}`;
+      toast.innerHTML = `
+        <i data-lucide="${iconName}" class="w-5 h-5 ${iconColor} shrink-0"></i>
+        <span class="text-sm font-medium">${escapeHtml(message)}</span>
+      `;
+      container.appendChild(toast);
+      refreshIcons();
+
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(6px)';
+        toast.style.transition = 'all 0.25s ease';
+        setTimeout(() => toast.remove(), 260);
+      }, 3600);
+    };
+
+    function updateCountdown() {
+      const elDays = document.getElementById('cd-days');
+      const elHours = document.getElementById('cd-hours');
+      const elMins = document.getElementById('cd-mins');
+      const elSecs = document.getElementById('cd-secs');
+      if (!elDays || !elHours || !elMins || !elSecs) return;
+
+      const target = new Date(state.siteConfig.targetDateISO || '2026-12-26T22:30:00').getTime();
+      const now = Date.now();
+      const diff = Math.max(0, target - now);
+
+      const d = Math.floor(diff / (1000 * 60 * 60 * 24));
+      const h = Math.floor((diff / (1000 * 60 * 60)) % 24);
+      const m = Math.floor((diff / (1000 * 60)) % 60);
+      const s = Math.floor((diff / 1000) % 60);
+
+      elDays.textContent = String(d).padStart(2, '0');
+      elHours.textContent = String(h).padStart(2, '0');
+      elMins.textContent = String(m).padStart(2, '0');
+      elSecs.textContent = String(s).padStart(2, '0');
+    }
+
+    function startCountdown() {
+      if (countdownInterval) clearInterval(countdownInterval);
+      updateCountdown();
+      countdownInterval = setInterval(updateCountdown, 1000);
+    }
+
+    // ==========================================
+    // NAVIGATION & GLOBAL ACTIONS
+    // ==========================================
+    function setView(view) {
+      state.activeView = view;
+      state.mobileMenuOpen = false;
+      render();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function setAdminTab(tab) {
+      state.adminTab = tab;
+      render();
+    }
+
+    function toggleMobileMenu() {
+      state.mobileMenuOpen = !state.mobileMenuOpen;
+      renderHeader();
+    }
+
+    function scrollToSection(id) {
+      state.mobileMenuOpen = false;
+      if (state.activeView !== 'home') {
+        state.activeView = 'home';
+        render();
+        setTimeout(() => {
+          document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' });
+        }, 80);
+      } else {
+        renderHeader();
+        document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' });
+      }
+    }
+
+    async function handleLogout() {
+      if (supabaseClient) await supabaseClient.auth.signOut();
+      state.isAdminAuth = false;
+      state.adminEmail = '';
+      state.activeView = 'home';
+      await loadGlobalDataFromSupabase();
+      render();
+      showToast('Logged out securely.', 'info');
+    }
+
+    function setFeedbackRating(num) {
+      state.feedbackRating = num;
+      const starContainer = document.getElementById('feedback-stars');
+      if (starContainer) {
+        starContainer.innerHTML = [1, 2, 3, 4, 5]
+          .map(
+            (n) => `
+            <button type="button" onclick="setFeedbackRating(${n})" class="p-1.5 rounded-lg hover:bg-white/5 transition-colors">
+              <i data-lucide="star" class="w-6 h-6 ${n <= state.feedbackRating ? 'fill-amber-400 text-amber-400' : 'text-zinc-600'}"></i>
+            </button>`
+          )
+          .join('');
+        refreshIcons();
+      }
+    }
+
+    // ==========================================
+    // MODALS (ADMIN ONLY)
+    // ==========================================
+    function openAddRegistrationModal() {
+      if (!state.isAdminAuth) {
+        showToast('Only logged-in admins can add registrations.', 'error');
         return;
       }
+      state.selectedRegistration = null;
+      state.modal = 'add-registration';
+      renderModal();
     }
-  } catch (_) {}
-  showScreen('authView');
-}
-init();
-</script>
+
+    function openEditRegistrationModal(regId) {
+      if (!state.isAdminAuth) {
+        showToast('Only logged-in admins can edit registrations.', 'error');
+        return;
+      }
+      state.selectedRegistration = state.registrations.find((r) => r.id === regId) || null;
+      if (!state.selectedRegistration) return;
+      state.modal = 'edit-registration';
+      renderModal();
+    }
+
+    function openDeleteRegistrationModal(regId) {
+      if (!state.isAdminAuth) {
+        showToast('Only logged-in admins can delete registrations.', 'error');
+        return;
+      }
+      state.selectedRegistration = state.registrations.find((r) => r.id === regId) || null;
+      if (!state.selectedRegistration) return;
+      state.modal = 'delete-registration';
+      renderModal();
+    }
+
+    function closeModal() {
+      state.modal = null;
+      state.selectedRegistration = null;
+      renderModal();
+    }
+
+    // ==========================================
+    // AUTH & FORM HANDLERS
+    // ==========================================
+    async function handleAdminLogin(e) {
+      e.preventDefault();
+      const email = document.getElementById('login-email').value.trim();
+      const password = document.getElementById('login-password').value;
+      const errorBox = document.getElementById('login-error');
+      const btn = document.getElementById('login-submit-btn');
+
+      if (!email || !password) {
+        errorBox.textContent = 'Please enter both email and password.';
+        errorBox.classList.remove('hidden');
+        return;
+      }
+
+      errorBox.classList.add('hidden');
+      btn.disabled = true;
+      btn.textContent = 'Signing in...';
+      try {
+        if (!supabaseClient) throw new Error('Supabase library did not load. Check your internet connection and refresh the page.');
+        const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
+        if (error) throw error;
+
+        const { data: profile, error: profileError } = await supabaseClient
+          .from('admin_profiles')
+          .select('role,email')
+          .eq('id', data.user.id)
+          .maybeSingle();
+
+        if (profileError) throw profileError;
+        if (!profile || !['admin', 'superadmin'].includes(profile.role)) {
+          if (supabaseClient) await supabaseClient.auth.signOut();
+          throw new Error('This account is not authorised as an event admin.');
+        }
+
+        state.isAdminAuth = true;
+        state.adminEmail = data.user.email || email;
+        state.activeView = 'admin-dashboard';
+        await loadGlobalDataFromSupabase();
+        render();
+        showToast(`Welcome back to ${state.siteConfig.brandName} Admin!`, 'success');
+      } catch (error) {
+        errorBox.textContent = error.message || 'Unable to sign in. Please check your credentials.';
+        errorBox.classList.remove('hidden');
+        showToast(errorBox.textContent, 'error');
+        btn.disabled = false;
+        btn.textContent = 'Sign In';
+      }
+    }
+
+    async function handleUpdateAdminPassword(e) {
+      e.preventDefault();
+      const newEmail = document.getElementById('sec-admin-email').value.trim();
+      const currentPass = document.getElementById('sec-current-pass').value;
+      const newPass = document.getElementById('sec-new-pass').value;
+      const confirmPass = document.getElementById('sec-confirm-pass').value;
+      if (!supabaseClient) {
+        showToast('Supabase library did not load.', 'error');
+        return;
+      }
+      const user = (await supabaseClient.auth.getUser()).data.user;
+      if (!user?.email) {
+        showToast('Session expired. Please sign in again.', 'error');
+        handleLogout();
+        return;
+      }
+      if (!currentPass) {
+        showToast('Enter your current password to confirm this change.', 'error');
+        return;
+      }
+      if (newPass && newPass.length < 8) {
+        showToast('New password must be at least 8 characters.', 'error');
+        return;
+      }
+      if (newPass && newPass !== confirmPass) {
+        showToast('New passwords do not match.', 'error');
+        return;
+      }
+      try {
+        const { error: verifyError } = await supabaseClient.auth.signInWithPassword({ email: user.email, password: currentPass });
+        if (verifyError) throw new Error('Current password is incorrect.');
+
+        const updates = {};
+        if (newPass) updates.password = newPass;
+        if (newEmail && newEmail.toLowerCase() !== user.email.toLowerCase()) updates.email = newEmail;
+        if (Object.keys(updates).length === 0) {
+          showToast('No changes to save.', 'info');
+          return;
+        }
+        const { data, error } = await supabaseClient.auth.updateUser(updates);
+        if (error) throw error;
+
+        e.target.reset();
+        const emailField = document.getElementById('sec-admin-email');
+        if (emailField) emailField.value = data.user?.email || user.email;
+        state.adminEmail = data.user?.email || user.email;
+        renderHeader();
+        showToast(updates.email ? 'Update submitted. Check your inbox to confirm the new email.' : 'Admin password updated successfully.', 'success');
+      } catch (error) {
+        showToast(error.message || 'Could not update admin credentials.', 'error');
+      }
+    }
+
+    async function handleSaveSiteSettings(e) {
+      e.preventDefault();
+      const updated = {
+        brandName: document.getElementById('cfg-brandName').value.trim() || DEFAULT_SITE_CONFIG.brandName,
+        tagline: document.getElementById('cfg-tagline').value.trim(),
+        liveBadgeText: document.getElementById('cfg-liveBadgeText').value.trim() || DEFAULT_SITE_CONFIG.liveBadgeText,
+        heroLine1: document.getElementById('cfg-heroLine1').value.trim() || DEFAULT_SITE_CONFIG.heroLine1,
+        heroLine2: document.getElementById('cfg-heroLine2').value.trim() || DEFAULT_SITE_CONFIG.heroLine2,
+        heroDescription: document.getElementById('cfg-heroDescription').value.trim() || DEFAULT_SITE_CONFIG.heroDescription,
+        date: document.getElementById('cfg-date').value.trim() || DEFAULT_SITE_CONFIG.date,
+        targetDateISO: document.getElementById('cfg-targetDateISO').value || DEFAULT_SITE_CONFIG.targetDateISO,
+        time: document.getElementById('cfg-time').value.trim() || DEFAULT_SITE_CONFIG.time,
+        venue: document.getElementById('cfg-venue').value.trim() || DEFAULT_SITE_CONFIG.venue,
+        statusBtnText: document.getElementById('cfg-statusBtnText').value.trim() || DEFAULT_SITE_CONFIG.statusBtnText,
+        feedbackBtnText: document.getElementById('cfg-feedbackBtnText').value.trim() || DEFAULT_SITE_CONFIG.feedbackBtnText,
+        feedbackSubLabel: document.getElementById('cfg-feedbackSubLabel').value.trim() || DEFAULT_SITE_CONFIG.feedbackSubLabel,
+        feedbackTitle: document.getElementById('cfg-feedbackTitle').value.trim() || DEFAULT_SITE_CONFIG.feedbackTitle,
+        footerText: document.getElementById('cfg-footerText').value.trim() || DEFAULT_SITE_CONFIG.footerText,
+      };
+      state.siteConfig = updated;
+      saveStorage(STORAGE_KEYS.siteConfig, updated);
+
+      if (supabaseClient) {
+        const { error } = await supabaseClient
+          .from('site_config')
+          .upsert({ id: 1, config: updated, updated_at: new Date().toISOString() });
+        if (error) {
+          showToast('Cloud save failed: ' + error.message, 'error');
+          return;
+        }
+      }
+
+      render();
+      showToast('Site settings saved live for everyone!', 'success');
+    }
+
+    async function handleResetSiteSettings() {
+      state.siteConfig = { ...DEFAULT_SITE_CONFIG };
+      saveStorage(STORAGE_KEYS.siteConfig, state.siteConfig);
+      if (supabaseClient) {
+        const { error } = await supabaseClient
+          .from('site_config')
+          .upsert({ id: 1, config: state.siteConfig, updated_at: new Date().toISOString() });
+        if (error) {
+          showToast('Cloud reset failed: ' + error.message, 'error');
+          return;
+        }
+      }
+      render();
+      showToast('Site settings reset to defaults for everyone.', 'info');
+    }
+
+    async function handleAddRegistrationSubmit(e) {
+      e.preventDefault();
+      if (!state.isAdminAuth) {
+        showToast('Only logged-in admins can add registrations.', 'error');
+        return;
+      }
+      const participantName = document.getElementById('add-reg-name').value.trim();
+      const phone = document.getElementById('add-reg-phone').value.trim();
+      const registrationStatus = document.getElementById('add-reg-status').value;
+      const totalAmount = Math.max(0, parseFloat(document.getElementById('add-reg-total-amount').value) || 0);
+      const paidAmount = Math.max(0, parseFloat(document.getElementById('add-reg-paid-amount').value) || 0);
+      const paymentStatus = document.getElementById('add-reg-payment').value;
+      const notes = document.getElementById('add-reg-notes').value.trim();
+      const errorBox = document.getElementById('add-reg-error');
+
+      if (!participantName) {
+        errorBox.textContent = 'Participant name is required.';
+        errorBox.classList.remove('hidden');
+        return;
+      }
+      if (!supabaseClient) {
+        errorBox.textContent = 'Supabase connection unavailable.';
+        errorBox.classList.remove('hidden');
+        return;
+      }
+
+      errorBox.classList.add('hidden');
+      const { error } = await supabaseClient
+        .from('registrations')
+        .insert([{
+          participant_name: participantName,
+          phone,
+          registration_status: registrationStatus,
+          payment_status: paymentStatus,
+          total_amount: totalAmount,
+          paid_amount: paidAmount,
+          notes,
+        }]);
+
+      if (error) {
+        errorBox.textContent = error.message || 'Could not add registration.';
+        errorBox.classList.remove('hidden');
+        showToast(errorBox.textContent, 'error');
+        return;
+      }
+
+      await loadGlobalDataFromSupabase();
+      closeModal();
+      showToast(`Added ${participantName} (${paymentStatus})!`, 'success');
+    }
+
+    async function handleEditRegistrationSubmit(e) {
+      e.preventDefault();
+      if (!state.isAdminAuth || !state.selectedRegistration) return;
+      const participantName = document.getElementById('edit-reg-name').value.trim();
+      const phone = document.getElementById('edit-reg-phone').value.trim();
+      const registrationStatus = document.getElementById('edit-reg-status').value;
+      const totalAmount = Math.max(0, parseFloat(document.getElementById('edit-reg-total-amount').value) || 0);
+      const paidAmount = Math.max(0, parseFloat(document.getElementById('edit-reg-paid-amount').value) || 0);
+      const paymentStatus = document.getElementById('edit-reg-payment').value;
+      const notes = document.getElementById('edit-reg-notes').value.trim();
+
+      if (!supabaseClient) {
+        showToast('Supabase connection unavailable.', 'error');
+        return;
+      }
+
+      const { error } = await supabaseClient
+        .from('registrations')
+        .update({
+          participant_name: participantName,
+          phone,
+          registration_status: registrationStatus,
+          payment_status: paymentStatus,
+          total_amount: totalAmount,
+          paid_amount: paidAmount,
+          notes,
+        })
+        .eq('id', state.selectedRegistration.id);
+
+      if (error) {
+        showToast('Update failed: ' + error.message, 'error');
+        return;
+      }
+
+      await loadGlobalDataFromSupabase();
+      closeModal();
+      showToast('Registration & payment status updated!', 'success');
+    }
+
+    async function quickTogglePaymentStatus(regId, currentPaymentStatus) {
+      if (!state.isAdminAuth || !supabaseClient) return;
+      const nextStatus = currentPaymentStatus === 'Done' ? 'Not Done' : 'Done';
+      const { error } = await supabaseClient
+        .from('registrations')
+        .update({ payment_status: nextStatus })
+        .eq('id', regId);
+
+      if (error) {
+        showToast('Could not toggle payment status: ' + error.message, 'error');
+        return;
+      }
+      await loadGlobalDataFromSupabase();
+      showToast(`Payment marked as ${nextStatus}.`, 'success');
+    }
+
+    async function confirmDeleteRegistration() {
+      if (!state.isAdminAuth || !state.selectedRegistration) return;
+      if (!supabaseClient) {
+        showToast('Supabase connection unavailable.', 'error');
+        return;
+      }
+
+      const { error } = await supabaseClient
+        .from('registrations')
+        .delete()
+        .eq('id', state.selectedRegistration.id);
+
+      if (error) {
+        showToast('Delete failed: ' + error.message, 'error');
+        return;
+      }
+
+      await loadGlobalDataFromSupabase();
+      closeModal();
+      showToast('Registration deleted.', 'info');
+    }
+
+    async function handleFeedbackSubmit(e) {
+      e.preventDefault();
+      const studentName = document.getElementById('fb-name').value.trim();
+      const comment = document.getElementById('fb-comment').value.trim();
+      if (!studentName || !comment) return;
+
+      if (!supabaseClient) {
+        showToast('Supabase connection unavailable. Refresh and try again.', 'error');
+        return;
+      }
+
+      const { error } = await supabaseClient
+        .from('feedback')
+        .insert({
+          student_name: studentName,
+          rating: state.feedbackRating,
+          comment,
+          status: 'Pending',
+        });
+
+      if (error) {
+        showToast('Could not submit feedback: ' + error.message, 'error');
+        return;
+      }
+
+      state.feedbackRating = 5;
+      e.target.reset();
+      setFeedbackRating(5);
+      await loadGlobalDataFromSupabase();
+      showToast('Feedback submitted! It will appear once approved by admin.', 'success');
+    }
+
+    async function updateFeedbackStatus(id, status) {
+      if (!supabaseClient) {
+        showToast('Supabase connection unavailable.', 'error');
+        return;
+      }
+
+      const { error } = await supabaseClient.from('feedback').update({ status }).eq('id', id);
+      if (error) {
+        showToast('Could not update feedback: ' + error.message, 'error');
+        return;
+      }
+
+      await loadGlobalDataFromSupabase();
+      showToast(`Feedback ${status.toLowerCase()}.`, status === 'Approved' ? 'success' : 'info');
+    }
+
+    async function deleteFeedback(id) {
+      if (!supabaseClient) {
+        showToast('Supabase connection unavailable.', 'error');
+        return;
+      }
+
+      const { error } = await supabaseClient.from('feedback').delete().eq('id', id);
+      if (error) {
+        showToast('Could not delete feedback: ' + error.message, 'error');
+        return;
+      }
+
+      await loadGlobalDataFromSupabase();
+      showToast('Feedback deleted.', 'info');
+    }
+
+    // ==========================================
+    // FILTERING & CSV EXPORT
+    // ==========================================
+    function handlePublicStatusSearch(val) {
+      state.publicStatusSearch = val;
+      renderPublicStatusList();
+    }
+
+    function handlePublicPaymentFilter(val) {
+      state.publicPaymentFilter = val;
+      renderPublicStatusList();
+    }
+
+    function getFilteredPublicRegistrations() {
+      const q = state.publicStatusSearch.toLowerCase().trim();
+      return [...state.registrations]
+        .sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0))
+        .filter((r) => {
+          const matchesSearch = !q || r.participantName.toLowerCase().includes(q) || (r.notes || '').toLowerCase().includes(q);
+          const matchesPayment = state.publicPaymentFilter === 'All' || r.paymentStatus === state.publicPaymentFilter;
+          return matchesSearch && matchesPayment;
+        });
+    }
+
+    function handleAdminSearchChange(val) {
+      state.adminSearchQuery = val;
+      renderAdminRegistrationsTable();
+    }
+
+    function handleAdminPaymentFilterChange(val) {
+      state.adminPaymentFilter = val;
+      renderAdminRegistrationsTable();
+    }
+
+    function getFilteredAdminRegistrations() {
+      const q = state.adminSearchQuery.toLowerCase().trim();
+      return [...state.registrations]
+        .sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0))
+        .filter((r) => {
+          const matchesSearch =
+            !q ||
+            r.participantName.toLowerCase().includes(q) ||
+            (r.phone || '').toLowerCase().includes(q) ||
+            (r.notes || '').toLowerCase().includes(q);
+          const matchesPayment = state.adminPaymentFilter === 'All' || r.paymentStatus === state.adminPaymentFilter;
+          return matchesSearch && matchesPayment;
+        });
+    }
+
+    function handleExportCSV() {
+      const rowsData = getFilteredAdminRegistrations();
+      if (rowsData.length === 0) {
+        showToast('No registration records to export yet.', 'error');
+        return;
+      }
+      const headers = ['Participant Name', 'Phone', 'Registration Status', 'Payment Status', 'Total Amount', 'Paid Amount', 'Due Amount', 'Notes', 'Created At'];
+      const rows = rowsData.map((r) => {
+        const tot = Number(r.totalAmount) || 0;
+        const paid = Number(r.paidAmount) || 0;
+        const due = Math.max(0, tot - paid);
+        return [
+          `"${(r.participantName || '').replace(/"/g, '""')}"`,
+          `"${(r.phone || '').replace(/"/g, '""')}"`,
+          r.registrationStatus,
+          r.paymentStatus,
+          tot,
+          paid,
+          due,
+          `"${(r.notes || '').replace(/"/g, '""')}"`,
+          r.createdAt || '',
+        ];
+      });
+      const csvContent = [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.setAttribute('download', `after-party-registrations-${new Date().toISOString().slice(0, 10)}.csv`);
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+      showToast(`Exported ${rowsData.length} record(s) to CSV.`, 'success');
+    }
+
+    // ==========================================
+    // RENDERERS
+    // ==========================================
+    function renderHeader() {
+      const cfg = state.siteConfig;
+      document.title = cfg.tagline ? `${cfg.brandName} | ${cfg.tagline}` : cfg.brandName;
+      document.getElementById('nav-brand-name').textContent = cfg.brandName;
+      const taglineEl = document.getElementById('nav-brand-tagline');
+      taglineEl.textContent = cfg.tagline || '';
+      taglineEl.style.display = cfg.tagline ? 'block' : 'none';
+
+      const desktopAuth = document.getElementById('desktop-auth-actions');
+      if (state.isAdminAuth) {
+        desktopAuth.innerHTML = `
+          <button onclick="setView('admin-dashboard')" class="px-4 py-2 rounded-xl bg-violet-500/20 border border-violet-500/40 text-violet-200 text-sm font-semibold hover:bg-violet-500/30 transition-all flex items-center gap-2">
+            <i data-lucide="shield-check" class="w-4 h-4"></i> Dashboard
+          </button>
+          <button onclick="handleLogout()" class="p-2.5 rounded-xl bg-white/5 border border-white/10 text-zinc-300 hover:text-rose-400 hover:border-rose-500/30 transition-all" title="Logout">
+            <i data-lucide="log-out" class="w-4 h-4"></i>
+          </button>
+        `;
+      } else {
+        desktopAuth.innerHTML = `
+          <button onclick="setView('admin-login')" class="px-4 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 text-sm font-medium text-zinc-200 transition-all flex items-center gap-2">
+            <i data-lucide="lock" class="w-4 h-4 text-violet-400"></i> Admin Login
+          </button>
+        `;
+      }
+
+      const mobileMenu = document.getElementById('mobile-menu');
+      const mobileIcon = document.getElementById('mobile-menu-icon');
+      mobileIcon.setAttribute('data-lucide', state.mobileMenuOpen ? 'x' : 'menu');
+      if (state.mobileMenuOpen) {
+        mobileMenu.classList.remove('hidden');
+        mobileMenu.innerHTML = `
+          <button onclick="scrollToSection('home')" class="py-2.5 px-3 text-left rounded-xl hover:bg-white/5 text-zinc-200">Home</button>
+          <button onclick="scrollToSection('status-board')" class="py-2.5 px-3 text-left rounded-xl bg-violet-500/15 text-violet-200 font-semibold">Registration &amp; Payment Status</button>
+          <button onclick="scrollToSection('feedback')" class="py-2.5 px-3 text-left rounded-xl hover:bg-white/5 text-zinc-200">Feedback</button>
+          <button onclick="setView('${state.isAdminAuth ? 'admin-dashboard' : 'admin-login'}')" class="py-2.5 px-3 text-left rounded-xl border border-white/10 text-violet-300 flex items-center gap-2">
+            <i data-lucide="lock" class="w-4 h-4"></i>
+            ${state.isAdminAuth ? 'Admin Dashboard' : 'Admin Login'}
+          </button>
+        `;
+      } else {
+        mobileMenu.classList.add('hidden');
+      }
+      refreshIcons();
+    }
+
+    function renderHomeView() {
+      const cfg = state.siteConfig;
+      const totalCount = state.registrations.length;
+      const paymentDoneCount = state.registrations.filter((r) => r.paymentStatus === 'Done').length;
+      const paymentNotDoneCount = state.registrations.filter((r) => r.paymentStatus !== 'Done').length;
+      const approvedFeedback = state.feedbacks.filter((f) => f.status === 'Approved');
+
+      return `
+        <main>
+          <!-- HERO & LIVE DASHBOARD SECTION -->
+          <section id="home" class="relative min-h-[82vh] flex flex-col items-center justify-center px-4 sm:px-6 lg:px-8 pt-16 pb-16 overflow-hidden">
+            <div class="relative max-w-5xl mx-auto text-center flex flex-col items-center">
+              <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/5 border border-violet-500/30 backdrop-blur-md text-xs sm:text-sm font-medium text-violet-200 mb-6 shadow-[0_0_25px_rgba(139,92,246,0.2)]">
+                <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                ${escapeHtml(cfg.liveBadgeText)}
+              </div>
+
+              <h1 class="text-4xl sm:text-6xl lg:text-7xl font-black tracking-tight leading-[1.06] mb-6">
+                <span class="bg-gradient-to-r from-white via-purple-100 to-white bg-clip-text text-transparent">${escapeHtml(cfg.heroLine1)}</span><br />
+                <span class="bg-gradient-to-r from-violet-400 via-fuchsia-400 to-blue-400 bg-clip-text text-transparent drop-shadow-[0_0_32px_rgba(168,85,247,0.4)]">${escapeHtml(cfg.heroLine2)}</span>
+              </h1>
+
+              <p class="max-w-2xl text-base sm:text-lg text-zinc-300 leading-relaxed mb-8">
+                ${escapeHtml(cfg.heroDescription)}
+              </p>
+
+              <!-- Live Countdown Dashboard -->
+              <div class="grid grid-cols-4 gap-3 sm:gap-4 mb-9 w-full max-w-lg">
+                <div class="glass-card rounded-2xl p-3 sm:p-4 text-center">
+                  <div id="cd-days" class="text-2xl sm:text-3xl font-black text-white">00</div>
+                  <div class="text-[10px] sm:text-xs uppercase tracking-widest text-violet-300 mt-1">Days</div>
+                </div>
+                <div class="glass-card rounded-2xl p-3 sm:p-4 text-center">
+                  <div id="cd-hours" class="text-2xl sm:text-3xl font-black text-white">00</div>
+                  <div class="text-[10px] sm:text-xs uppercase tracking-widest text-blue-300 mt-1">Hours</div>
+                </div>
+                <div class="glass-card rounded-2xl p-3 sm:p-4 text-center">
+                  <div id="cd-mins" class="text-2xl sm:text-3xl font-black text-white">00</div>
+                  <div class="text-[10px] sm:text-xs uppercase tracking-widest text-fuchsia-300 mt-1">Mins</div>
+                </div>
+                <div class="glass-card rounded-2xl p-3 sm:p-4 text-center">
+                  <div id="cd-secs" class="text-2xl sm:text-3xl font-black text-emerald-400">00</div>
+                  <div class="text-[10px] sm:text-xs uppercase tracking-widest text-zinc-400 mt-1">Secs</div>
+                </div>
+              </div>
+
+              <!-- Event Meta Pills -->
+              <div class="flex flex-wrap items-center justify-center gap-3 mb-10">
+                <div class="flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-white/5 border border-white/10 backdrop-blur-md text-sm text-zinc-200">
+                  <i data-lucide="calendar" class="w-4 h-4 text-violet-400"></i> ${escapeHtml(cfg.date)}
+                </div>
+                <div class="flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-white/5 border border-white/10 backdrop-blur-md text-sm text-zinc-200">
+                  <i data-lucide="clock" class="w-4 h-4 text-blue-400"></i> ${escapeHtml(cfg.time)}
+                </div>
+                <div class="flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-white/5 border border-white/10 backdrop-blur-md text-sm text-zinc-200">
+                  <i data-lucide="map-pin" class="w-4 h-4 text-fuchsia-400"></i> ${escapeHtml(cfg.venue)}
+                </div>
+              </div>
+
+              <!-- Primary CTA Buttons -->
+              <div class="flex flex-col sm:flex-row items-center gap-4 w-full sm:w-auto">
+                <button onclick="scrollToSection('status-board')" class="w-full sm:w-auto px-8 py-4 rounded-2xl bg-gradient-to-r from-violet-600 via-purple-600 to-blue-600 hover:from-violet-500 hover:to-blue-500 text-white font-bold text-base shadow-[0_0_35px_rgba(139,92,246,0.55)] hover:shadow-[0_0_45px_rgba(139,92,246,0.75)] transition-all hover:-translate-y-0.5 flex items-center justify-center gap-2">
+                  <i data-lucide="clipboard-check" class="w-5 h-5"></i> ${escapeHtml(cfg.statusBtnText)}
+                </button>
+                <button onclick="scrollToSection('feedback')" class="w-full sm:w-auto px-8 py-4 rounded-2xl bg-white/5 hover:bg-white/10 border border-white/15 backdrop-blur-md text-white font-semibold text-base transition-all flex items-center justify-center gap-2">
+                  ${escapeHtml(cfg.feedbackBtnText)} <i data-lucide="chevron-right" class="w-4 h-4"></i>
+                </button>
+              </div>
+            </div>
+
+            <!-- Live Status Summary Bar -->
+            <div class="max-w-5xl mx-auto w-full mt-14 grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div class="glass-card rounded-3xl p-5 flex items-center gap-4">
+                <div class="w-12 h-12 rounded-2xl bg-violet-500/15 border border-violet-500/30 flex items-center justify-center shrink-0">
+                  <i data-lucide="users" class="w-6 h-6 text-violet-400"></i>
+                </div>
+                <div>
+                  <div class="text-2xl font-extrabold text-white">${totalCount}</div>
+                  <div class="text-xs text-zinc-400">Registered Participants</div>
+                </div>
+              </div>
+              <div class="glass-card rounded-3xl p-5 flex items-center gap-4">
+                <div class="w-12 h-12 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center shrink-0">
+                  <i data-lucide="check-circle-2" class="w-6 h-6 text-emerald-400"></i>
+                </div>
+                <div>
+                  <div class="text-2xl font-extrabold text-emerald-400">${paymentDoneCount}</div>
+                  <div class="text-xs text-zinc-400">Payment Done</div>
+                </div>
+              </div>
+              <div class="glass-card rounded-3xl p-5 flex items-center gap-4">
+                <div class="w-12 h-12 rounded-2xl bg-rose-500/15 border border-rose-500/30 flex items-center justify-center shrink-0">
+                  <i data-lucide="clock-alert" class="w-6 h-6 text-rose-400"></i>
+                </div>
+                <div>
+                  <div class="text-2xl font-extrabold text-rose-400">${paymentNotDoneCount}</div>
+                  <div class="text-xs text-zinc-400">Payment Not Done</div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- PUBLIC REGISTRATION & PAYMENT STATUS BOARD -->
+          <section id="status-board" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20 border-t border-white/5">
+            <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8">
+              <div>
+                <div class="text-xs font-bold tracking-[0.25em] text-emerald-400 uppercase mb-3">Public Read-Only Board</div>
+                <h2 class="text-3xl sm:text-4xl font-extrabold text-white">Registration &amp; Payment Status</h2>
+                <p class="text-sm text-zinc-400 mt-2">Only admins add registrations and update payment status (Done / Not Done). Everyone can view live status here.</p>
+              </div>
+              <div class="flex flex-col sm:flex-row gap-3">
+                <div class="relative">
+                  <i data-lucide="search" class="w-4 h-4 text-zinc-500 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                  <input type="text" value="${escapeHtml(state.publicStatusSearch)}" oninput="handlePublicStatusSearch(this.value)" placeholder="Search participant name..." class="w-full sm:w-64 pl-10 pr-4 py-2.5 rounded-xl bg-white/5 border border-white/10 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-violet-500" />
+                </div>
+                <select onchange="handlePublicPaymentFilter(this.value)" class="px-4 py-2.5 rounded-xl bg-[#0B0B14] border border-white/10 text-sm text-white focus:outline-none focus:border-violet-500">
+                  <option value="All" ${state.publicPaymentFilter === 'All' ? 'selected' : ''}>All Payments</option>
+                  <option value="Done" ${state.publicPaymentFilter === 'Done' ? 'selected' : ''}>Payment Done</option>
+                  <option value="Not Done" ${state.publicPaymentFilter === 'Not Done' ? 'selected' : ''}>Payment Not Done</option>
+                </select>
+              </div>
+            </div>
+
+            <div id="public-status-list-wrapper" class="rounded-3xl glass-card overflow-hidden"></div>
+          </section>
+
+          <!-- STUDENT FEEDBACK SECTION -->
+          <section id="feedback" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20 border-t border-white/5">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-12 items-start">
+              <div class="lg:col-span-7">
+                <div class="text-xs font-bold tracking-[0.25em] text-fuchsia-400 uppercase mb-3">${escapeHtml(cfg.feedbackSubLabel)}</div>
+                <h2 class="text-3xl sm:text-4xl font-extrabold text-white mb-4">${escapeHtml(cfg.feedbackTitle)}</h2>
+                <p class="text-zinc-400 mb-8">Only feedback approved by the admin is displayed publicly.</p>
+                ${
+                  approvedFeedback.length === 0
+                    ? `<div class="p-14 text-center rounded-3xl glass-card border-dashed border-white/15">
+                        <div class="w-14 h-14 mx-auto mb-4 rounded-2xl bg-fuchsia-500/10 border border-fuchsia-500/20 flex items-center justify-center">
+                          <i data-lucide="message-square" class="w-7 h-7 text-fuchsia-400 opacity-80"></i>
+                        </div>
+                        <h3 class="text-lg font-bold text-white mb-1">No feedback available yet.</h3>
+                        <p class="text-sm text-zinc-400">Be the first to share your experience using the form.</p>
+                      </div>`
+                    : `<div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                        ${approvedFeedback
+                          .map(
+                            (fb) => `
+                          <div class="p-6 rounded-3xl glass-card flex flex-col justify-between">
+                            <div>
+                              <div class="flex items-center gap-1 mb-3">
+                                ${[1, 2, 3, 4, 5]
+                                  .map(
+                                    (s) => `<i data-lucide="star" class="w-4 h-4 ${s <= fb.rating ? 'fill-amber-400 text-amber-400' : 'text-zinc-700'}"></i>`
+                                  )
+                                  .join('')}
+                              </div>
+                              <p class="text-zinc-200 text-sm leading-relaxed mb-4">&ldquo;${escapeHtml(fb.comment)}&rdquo;</p>
+                            </div>
+                            <div class="flex items-center justify-between pt-3 border-t border-white/10">
+                              <span class="text-sm font-semibold text-white">${escapeHtml(fb.studentName)}</span>
+                              <span class="text-[11px] text-zinc-500">${new Date(fb.createdAt).toLocaleDateString('en-IN')}</span>
+                            </div>
+                          </div>`
+                          )
+                          .join('')}
+                      </div>`
+                }
+              </div>
+
+              <!-- Public Feedback Submission Form -->
+              <div class="lg:col-span-5">
+                <form onsubmit="handleFeedbackSubmit(event)" class="p-6 sm:p-8 rounded-3xl glass-card space-y-4">
+                  <h3 class="text-xl font-bold text-white">Share Your Vibe</h3>
+                  <div>
+                    <label class="block text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-1.5">Your Name</label>
+                    <input id="fb-name" type="text" required placeholder="e.g. Aarav Sharma" class="w-full px-4 py-3 rounded-xl bg-black/40 border border-white/10 text-white placeholder-zinc-500 focus:outline-none focus:border-violet-500" />
+                  </div>
+                  <div>
+                    <label class="block text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-1.5">Rating</label>
+                    <div id="feedback-stars" class="flex gap-1.5">
+                      ${[1, 2, 3, 4, 5]
+                        .map(
+                          (n) => `
+                        <button type="button" onclick="setFeedbackRating(${n})" class="p-1.5 rounded-lg hover:bg-white/5 transition-colors">
+                          <i data-lucide="star" class="w-6 h-6 ${n <= state.feedbackRating ? 'fill-amber-400 text-amber-400' : 'text-zinc-600'}"></i>
+                        </button>`
+                        )
+                        .join('')}
+                    </div>
+                  </div>
+                  <div>
+                    <label class="block text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-1.5">Feedback</label>
+                    <textarea id="fb-comment" required rows="4" placeholder="How was your experience?" class="w-full px-4 py-3 rounded-xl bg-black/40 border border-white/10 text-white placeholder-zinc-500 focus:outline-none focus:border-violet-500 resize-none"></textarea>
+                  </div>
+                  <button type="submit" class="w-full py-3.5 rounded-xl bg-gradient-to-r from-violet-600 to-blue-600 hover:from-violet-500 hover:to-blue-500 text-white font-bold transition-all">
+                    Submit Feedback
+                  </button>
+                </form>
+              </div>
+            </div>
+          </section>
+
+          <!-- FOOTER -->
+          <footer class="border-t border-white/10 bg-[#05050A]/90 py-10">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-sm text-zinc-400">
+              <div class="flex items-center gap-2.5">
+                <i data-lucide="sparkles" class="w-4 h-4 text-violet-400"></i>
+                <span class="font-bold tracking-widest text-white">${escapeHtml(cfg.brandName)}</span>
+                <span class="text-zinc-600">•</span>
+                <span>${escapeHtml(cfg.footerText)}</span>
+              </div>
+              <div class="flex items-center gap-5">
+                <button onclick="scrollToSection('home')" class="hover:text-white transition-colors">Home</button>
+                <button onclick="scrollToSection('status-board')" class="hover:text-white transition-colors">Status</button>
+                <button onclick="scrollToSection('feedback')" class="hover:text-white transition-colors">Feedback</button>
+              </div>
+            </div>
+          </footer>
+        </main>
+      `;
+    }
+
+    function renderPublicStatusList() {
+      const wrapper = document.getElementById('public-status-list-wrapper');
+      if (!wrapper) return;
+      const rows = getFilteredPublicRegistrations();
+      if (rows.length === 0) {
+        wrapper.innerHTML = `
+          <div class="p-14 text-center text-zinc-400">
+            <i data-lucide="clipboard-list" class="w-10 h-10 mx-auto mb-3 opacity-40"></i>
+            <p class="font-semibold text-white">No participant records to display yet.</p>
+            <p class="text-sm mt-1">Admin-added registrations and payment status will appear here.</p>
+          </div>
+        `;
+      } else {
+        wrapper.innerHTML = `
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-sm">
+              <thead class="bg-white/[0.04] text-xs uppercase tracking-wider text-zinc-400 border-b border-white/10">
+                <tr>
+                  <th class="px-5 py-3.5">#</th>
+                  <th class="px-5 py-3.5">Participant Name</th>
+                  <th class="px-5 py-3.5">Registration Status</th>
+                  <th class="px-5 py-3.5">Payment Status</th>
+                  <th class="px-5 py-3.5">Note</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-white/5">
+                ${rows
+                  .map(
+                    (r, idx) => `
+                  <tr class="hover:bg-white/[0.03] transition-colors">
+                    <td class="px-5 py-4 text-zinc-500 font-mono text-xs">${idx + 1}</td>
+                    <td class="px-5 py-4 font-semibold text-white">${escapeHtml(r.participantName)}</td>
+                    <td class="px-5 py-4">
+                      <span class="inline-flex px-2.5 py-1 rounded-full text-xs font-semibold ${getRegBadgeClasses(r.registrationStatus)}">${escapeHtml(r.registrationStatus)}</span>
+                    </td>
+                    <td class="px-5 py-4">
+                      <span class="inline-flex px-2.5 py-1 rounded-full text-xs font-semibold ${getPaymentBadgeClasses(r.paymentStatus)}">${escapeHtml(r.paymentStatus)}</span>
+                    </td>
+                    <td class="px-5 py-4 text-zinc-400 text-xs">${escapeHtml(r.notes || '—')}</td>
+                  </tr>`
+                  )
+                  .join('')}
+              </tbody>
+            </table>
+          </div>
+        `;
+      }
+      refreshIcons();
+    }
+
+    function renderAdminLoginView() {
+      return `
+        <main class="min-h-[calc(100vh-5rem)] flex items-center justify-center px-4 py-16">
+          <div class="w-full max-w-md p-8 rounded-3xl glass-card shadow-2xl animate-fade-in">
+            <div class="w-14 h-14 mx-auto mb-5 rounded-2xl bg-gradient-to-br from-violet-600 to-blue-600 flex items-center justify-center shadow-[0_0_25px_rgba(139,92,246,0.45)]">
+              <i data-lucide="shield-check" class="w-7 h-7 text-white"></i>
+            </div>
+            <h2 class="text-2xl font-extrabold text-center text-white mb-1">Admin Console</h2>
+            <p class="text-sm text-center text-zinc-400 mb-6">Protected login. Enter your admin credentials to manage registrations and payments.</p>
+            <div id="login-error" class="hidden mb-4 p-3 rounded-xl bg-rose-500/15 border border-rose-500/30 text-xs text-rose-300 text-center"></div>
+            <form onsubmit="handleAdminLogin(event)" class="space-y-4">
+              <div>
+                <label class="block text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-1.5">Admin Email</label>
+                <input id="login-email" type="email" required placeholder="admin@example.com" class="w-full px-4 py-3 rounded-xl bg-black/40 border border-white/10 text-white placeholder-zinc-500 focus:outline-none focus:border-violet-500" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-1.5">Password</label>
+                <input id="login-password" type="password" required placeholder="••••••••" class="w-full px-4 py-3 rounded-xl bg-black/40 border border-white/10 text-white placeholder-zinc-500 focus:outline-none focus:border-violet-500" />
+              </div>
+              <button id="login-submit-btn" type="submit" class="w-full py-3.5 rounded-xl bg-gradient-to-r from-violet-600 to-blue-600 hover:from-violet-500 hover:to-blue-500 text-white font-bold transition-all disabled:opacity-60">
+                Sign In
+              </button>
+              <button type="button" onclick="setView('home')" class="w-full py-2 text-sm text-zinc-400 hover:text-white transition-colors">
+                Back to Public Site
+              </button>
+            </form>
+          </div>
+        </main>
+      `;
+    }
+
+    function renderAdminDashboardView() {
+      const totalCount = state.registrations.length;
+      const doneCount = state.registrations.filter((r) => r.paymentStatus === 'Done').length;
+      const notDoneCount = state.registrations.filter((r) => r.paymentStatus !== 'Done').length;
+      const totalCollectedMoney = state.registrations.reduce((sum, r) => sum + (Number(r.paidAmount) || 0), 0);
+      const totalExpectedMoney = state.registrations.reduce((sum, r) => sum + (Number(r.totalAmount) || 0), 0);
+
+      const tabs = [
+        { id: 'overview', label: 'Registrations', icon: 'users' },
+        { id: 'settings', label: 'Site & Password', icon: 'sliders-horizontal' },
+        { id: 'feedback', label: 'Feedback', icon: 'message-square' },
+        { id: 'supabase', label: 'Supabase SQL', icon: 'database' },
+      ];
+
+      let tabContent = '';
+      if (state.adminTab === 'overview') {
+        tabContent = `
+          <div class="space-y-8 animate-fade-in">
+            <!-- Top Admin-Only Total Collected Money Banner -->
+            <div class="p-6 rounded-3xl bg-gradient-to-r from-emerald-950/70 via-[#0B0B14] to-violet-950/60 border border-emerald-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div class="flex items-center gap-4">
+                <div class="w-14 h-14 rounded-2xl bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center shrink-0">
+                  <i data-lucide="indian-rupee" class="w-7 h-7 text-emerald-400"></i>
+                </div>
+                <div>
+                  <div class="text-xs font-bold uppercase tracking-widest text-emerald-300">Admin Only • Total Paisa Jama (Collected)</div>
+                  <div class="text-3xl sm:text-4xl font-black text-white mt-0.5">${formatINR(totalCollectedMoney)}</div>
+                  <div class="text-xs text-zinc-400 mt-1">Total Expected / Assigned: <span class="text-zinc-200 font-semibold">${formatINR(totalExpectedMoney)}</span> • Pending Balance: <span class="text-rose-300 font-semibold">${formatINR(Math.max(0, totalExpectedMoney - totalCollectedMoney))}</span></div>
+                </div>
+              </div>
+              <span class="self-start sm:self-center px-3 py-1 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                Admin Panel Only
+              </span>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              ${renderKpiCard('Total Entries', totalCount, 'users', 'violet')}
+              ${renderKpiCard('Payment Done', doneCount, 'check-circle-2', 'emerald')}
+              ${renderKpiCard('Payment Not Done', notDoneCount, 'x-circle', 'rose')}
+            </div>
+
+            <div class="flex flex-col md:flex-row gap-3 justify-between items-stretch md:items-center">
+              <div class="flex flex-col sm:flex-row gap-3 flex-1">
+                <div class="relative flex-1 max-w-md">
+                  <i data-lucide="search" class="w-4 h-4 text-zinc-500 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                  <input type="text" value="${escapeHtml(state.adminSearchQuery)}" oninput="handleAdminSearchChange(this.value)" placeholder="Search name, phone, or notes..." class="w-full pl-10 pr-4 py-2.5 rounded-xl bg-white/5 border border-white/10 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-violet-500" />
+                </div>
+                <select onchange="handleAdminPaymentFilterChange(this.value)" class="px-4 py-2.5 rounded-xl bg-[#0B0B14] border border-white/10 text-sm text-white focus:outline-none focus:border-violet-500">
+                  <option value="All" ${state.adminPaymentFilter === 'All' ? 'selected' : ''}>All Payments</option>
+                  <option value="Done" ${state.adminPaymentFilter === 'Done' ? 'selected' : ''}>Done</option>
+                  <option value="Not Done" ${state.adminPaymentFilter === 'Not Done' ? 'selected' : ''}>Not Done</option>
+                </select>
+              </div>
+              <div class="flex items-center gap-2">
+                <button onclick="openAddRegistrationModal()" class="px-4 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-sm font-semibold flex items-center gap-2">
+                  <i data-lucide="user-plus" class="w-4 h-4"></i> Add Registration
+                </button>
+                <button onclick="handleExportCSV()" class="px-4 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-zinc-200 text-sm font-semibold flex items-center gap-2">
+                  <i data-lucide="file-spreadsheet" class="w-4 h-4 text-emerald-400"></i> Export CSV
+                </button>
+              </div>
+            </div>
+
+            <div id="admin-registrations-table-wrapper" class="rounded-3xl glass-card overflow-hidden"></div>
+          </div>
+        `;
+      } else if (state.adminTab === 'settings') {
+        const cfg = state.siteConfig;
+        tabContent = `
+          <div class="space-y-6 animate-fade-in">
+            <!-- Admin Security & Password Card -->
+            <form onsubmit="handleUpdateAdminPassword(event)" class="p-6 sm:p-8 rounded-3xl glass-card border border-violet-500/30 space-y-5">
+              <div class="pb-4 border-b border-white/10">
+                <h2 class="text-xl font-bold text-white flex items-center gap-2">
+                  <i data-lucide="lock" class="w-5 h-5 text-emerald-400"></i>
+                  Admin Security &amp; Password
+                </h2>
+                <p class="text-xs text-zinc-400 mt-1">Change your Supabase Auth email or password. Credentials are managed by Supabase.</p>
+              </div>
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label class="block text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-1.5">Admin Email</label>
+                  <input id="sec-admin-email" type="email" required value="${escapeHtml(state.adminEmail)}" class="w-full px-4 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-sm focus:outline-none focus:border-emerald-500" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-1.5">Current Password *</label>
+                  <input id="sec-current-pass" type="password" required placeholder="Enter current password" class="w-full px-4 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-sm focus:outline-none focus:border-emerald-500" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-1.5">New Password</label>
+                  <input id="sec-new-pass" type="password" placeholder="At least 8 characters" class="w-full px-4 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-sm focus:outline-none focus:border-emerald-500" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-1.5">Confirm New Password</label>
+                  <input id="sec-confirm-pass" type="password" placeholder="Repeat new password" class="w-full px-4 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-sm focus:outline-none focus:border-emerald-500" />
+                </div>
+              </div>
+              <div class="flex justify-end">
+                <button type="submit" class="px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-bold flex items-center gap-2">
+                  <i data-lucide="key-round" class="w-4 h-4"></i> Update Password
+                </button>
+              </div>
+            </form>
+
+            <!-- Front Page Editor -->
+            <form onsubmit="handleSaveSiteSettings(event)" class="p-6 sm:p-8 rounded-3xl glass-card space-y-6">
+              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-white/10">
+                <div>
+                  <h2 class="text-xl font-bold text-white flex items-center gap-2">
+                    <i data-lucide="sliders-horizontal" class="w-5 h-5 text-violet-400"></i>
+                    Live Front-Page Editor (Global Cloud Sync)
+                  </h2>
+                  <p class="text-xs text-zinc-400 mt-1">Saves directly to Supabase so every visitor on every device sees your changes live.</p>
+                </div>
+                <button type="button" onclick="setView('home')" class="px-4 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 text-xs font-semibold text-violet-200 flex items-center gap-2 shrink-0">
+                  <i data-lucide="external-link" class="w-3.5 h-3.5"></i> Preview Homepage
+                </button>
+              </div>
+
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label class="block text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-1.5">Brand / Event Name</label>
+                  <input id="cfg-brandName" type="text" value="${escapeHtml(cfg.brandName)}" class="w-full px-4 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-sm focus:outline-none focus:border-violet-500" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-1.5">Tagline (leave blank to hide)</label>
+                  <input id="cfg-tagline" type="text" value="${escapeHtml(cfg.tagline)}" class="w-full px-4 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-sm focus:outline-none focus:border-violet-500" />
+                </div>
+                <div class="md:col-span-2">
+                  <label class="block text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-1.5">Top Live Badge Text</label>
+                  <input id="cfg-liveBadgeText" type="text" value="${escapeHtml(cfg.liveBadgeText)}" class="w-full px-4 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-sm focus:outline-none focus:border-violet-500" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-1.5">Hero Heading Line 1</label>
+                  <input id="cfg-heroLine1" type="text" value="${escapeHtml(cfg.heroLine1)}" class="w-full px-4 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-sm focus:outline-none focus:border-violet-500" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-1.5">Hero Heading Line 2</label>
+                  <input id="cfg-heroLine2" type="text" value="${escapeHtml(cfg.heroLine2)}" class="w-full px-4 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-sm focus:outline-none focus:border-violet-500" />
+                </div>
+                <div class="md:col-span-2">
+                  <label class="block text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-1.5">Hero Description</label>
+                  <textarea id="cfg-heroDescription" rows="3" class="w-full px-4 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-sm focus:outline-none focus:border-violet-500 resize-none">${escapeHtml(cfg.heroDescription)}</textarea>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 pt-2 border-t border-white/10">
+                <div>
+                  <label class="block text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-1.5">Event Date Text</label>
+                  <input id="cfg-date" type="text" value="${escapeHtml(cfg.date)}" class="w-full px-4 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-sm focus:outline-none focus:border-violet-500" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-1.5">Countdown Target</label>
+                  <input id="cfg-targetDateISO" type="datetime-local" value="${escapeHtml((cfg.targetDateISO || '').slice(0, 16))}" class="w-full px-4 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-sm focus:outline-none focus:border-violet-500" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-1.5">Event Time</label>
+                  <input id="cfg-time" type="text" value="${escapeHtml(cfg.time)}" class="w-full px-4 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-sm focus:outline-none focus:border-violet-500" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-1.5">Venue</label>
+                  <input id="cfg-venue" type="text" value="${escapeHtml(cfg.venue)}" class="w-full px-4 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-sm focus:outline-none focus:border-violet-500" />
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 border-t border-white/10">
+                <div>
+                  <label class="block text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-1.5">Status Button Label</label>
+                  <input id="cfg-statusBtnText" type="text" value="${escapeHtml(cfg.statusBtnText)}" class="w-full px-4 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-sm focus:outline-none focus:border-violet-500" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-1.5">Feedback Button Label</label>
+                  <input id="cfg-feedbackBtnText" type="text" value="${escapeHtml(cfg.feedbackBtnText)}" class="w-full px-4 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-sm focus:outline-none focus:border-violet-500" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-1.5">Feedback Sub-Label</label>
+                  <input id="cfg-feedbackSubLabel" type="text" value="${escapeHtml(cfg.feedbackSubLabel)}" class="w-full px-4 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-sm focus:outline-none focus:border-violet-500" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-1.5">Feedback Title</label>
+                  <input id="cfg-feedbackTitle" type="text" value="${escapeHtml(cfg.feedbackTitle)}" class="w-full px-4 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-sm focus:outline-none focus:border-violet-500" />
+                </div>
+                <div class="md:col-span-2">
+                  <label class="block text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-1.5">Footer Text</label>
+                  <input id="cfg-footerText" type="text" value="${escapeHtml(cfg.footerText)}" class="w-full px-4 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-sm focus:outline-none focus:border-violet-500" />
+                </div>
+              </div>
+
+              <div class="flex flex-col sm:flex-row items-center justify-end gap-3 pt-4 border-t border-white/10">
+                <button type="button" onclick="handleResetSiteSettings()" class="w-full sm:w-auto px-5 py-3 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-zinc-300 text-sm font-semibold flex items-center justify-center gap-2">
+                  <i data-lucide="rotate-ccw" class="w-4 h-4"></i> Reset to Default
+                </button>
+                <button type="submit" class="w-full sm:w-auto px-6 py-3 rounded-xl bg-gradient-to-r from-violet-600 to-blue-600 hover:from-violet-500 hover:to-blue-500 text-white text-sm font-bold shadow-[0_0_25px_rgba(139,92,246,0.35)] flex items-center justify-center gap-2">
+                  <i data-lucide="save" class="w-4 h-4"></i> Save Changes Globally
+                </button>
+              </div>
+            </form>
+          </div>
+        `;
+      } else if (state.adminTab === 'feedback') {
+        tabContent = `
+          <div class="space-y-4 animate-fade-in">
+            ${
+              state.feedbacks.length === 0
+                ? `<div class="p-14 text-center rounded-3xl glass-card text-zinc-400">No feedback submissions yet.</div>`
+                : state.feedbacks
+                    .map(
+                      (fb) => `
+                    <div class="p-5 rounded-2xl glass-card flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                      <div>
+                        <div class="flex items-center gap-2 mb-1">
+                          <span class="font-bold text-white">${escapeHtml(fb.studentName)}</span>
+                          <span class="text-xs px-2 py-0.5 rounded-full bg-white/10 text-zinc-300">${fb.status}</span>
+                          <span class="text-amber-400 text-xs">${'★'.repeat(fb.rating)}</span>
+                        </div>
+                        <p class="text-sm text-zinc-300">${escapeHtml(fb.comment)}</p>
+                      </div>
+                      <div class="flex items-center gap-2 shrink-0">
+                        ${
+                          fb.status !== 'Approved'
+                            ? `<button onclick="updateFeedbackStatus('${fb.id}', 'Approved')" class="px-3.5 py-1.5 rounded-lg bg-emerald-500/20 border border-emerald-500/30 text-emerald-300 text-xs font-semibold hover:bg-emerald-500/30">Approve</button>`
+                            : ''
+                        }
+                        ${
+                          fb.status !== 'Rejected'
+                            ? `<button onclick="updateFeedbackStatus('${fb.id}', 'Rejected')" class="px-3.5 py-1.5 rounded-lg bg-rose-500/15 border border-rose-500/30 text-rose-300 text-xs font-semibold hover:bg-rose-500/25">Reject</button>`
+                            : ''
+                        }
+                        <button onclick="deleteFeedback('${fb.id}')" class="p-2 rounded-lg hover:bg-white/10 text-zinc-400 hover:text-rose-400">
+                          <i data-lucide="trash-2" class="w-4 h-4"></i>
+                        </button>
+                      </div>
+                    </div>`
+                    )
+                    .join('')
+            }
+          </div>
+        `;
+      } else if (state.adminTab === 'supabase') {
+        tabContent = `
+          <div class="space-y-6 animate-fade-in">
+            <div class="p-6 rounded-3xl glass-card">
+              <div class="flex items-center justify-between mb-3">
+                <h3 class="font-bold text-white flex items-center gap-2">
+                  <i data-lucide="database" class="w-4 h-4 text-violet-400"></i> Environment Variables
+                </h3>
+                <button onclick="copyTextToClipboard(ENV_SNIPPET, () => showToast('Copied .env.local snippet!', 'success'))" class="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/15 text-xs font-semibold flex items-center gap-1.5">
+                  <i data-lucide="copy" class="w-3.5 h-3.5"></i> Copy
+                </button>
+              </div>
+              <pre class="p-4 rounded-xl bg-black/60 border border-white/10 text-xs text-emerald-300 overflow-x-auto">${escapeHtml(ENV_SNIPPET)}</pre>
+            </div>
+            <div class="p-6 rounded-3xl glass-card">
+              <div class="flex items-center justify-between mb-3">
+                <h3 class="font-bold text-white flex items-center gap-2">
+                  <i data-lucide="shield-check" class="w-4 h-4 text-blue-400"></i> PostgreSQL Schema &amp; RLS
+                </h3>
+                <button onclick="copyTextToClipboard(SUPABASE_SQL_SCHEMA, () => showToast('Copied Supabase SQL schema!', 'success'))" class="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/15 text-xs font-semibold flex items-center gap-1.5">
+                  <i data-lucide="copy" class="w-3.5 h-3.5"></i> Copy SQL
+                </button>
+              </div>
+              <pre class="p-4 rounded-xl bg-black/60 border border-white/10 text-xs text-zinc-300 overflow-x-auto max-h-96">${escapeHtml(SUPABASE_SQL_SCHEMA)}</pre>
+            </div>
+          </div>
+        `;
+      }
+
+      return `
+        <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
+            <div>
+              <h1 class="text-3xl font-extrabold text-white">Admin Dashboard</h1>
+              <p class="text-sm text-zinc-400 mt-1">Signed in as <span class="text-violet-300 font-medium">${escapeHtml(state.adminEmail)}</span></p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              ${tabs
+                .map(
+                  (t) => `
+                <button onclick="setAdminTab('${t.id}')" class="px-4 py-2 rounded-xl text-sm font-semibold flex items-center gap-2 transition-all ${
+                    state.adminTab === t.id
+                      ? 'bg-violet-600 text-white shadow-[0_0_20px_rgba(139,92,246,0.35)]'
+                      : 'bg-white/5 text-zinc-300 hover:bg-white/10 border border-white/10'
+                  }">
+                  <i data-lucide="${t.icon}" class="w-4 h-4"></i> ${t.label}
+                </button>`
+                )
+                .join('')}
+            </div>
+          </div>
+          ${tabContent}
+        </main>
+      `;
+    }
+
+    function renderKpiCard(label, value, icon, accent) {
+      const accents = {
+        violet: 'text-violet-400 bg-violet-500/10 border-violet-500/20',
+        emerald: 'text-emerald-400 bg-emerald-500/10 border-emerald-500/20',
+        blue: 'text-blue-400 bg-blue-500/10 border-blue-500/20',
+        rose: 'text-rose-400 bg-rose-500/10 border-rose-500/20',
+      };
+      return `
+        <div class="p-5 rounded-3xl glass-card">
+          <div class="w-10 h-10 rounded-xl border flex items-center justify-center mb-3 ${accents[accent]}">
+            <i data-lucide="${icon}" class="w-5 h-5"></i>
+          </div>
+          <div class="text-2xl font-extrabold text-white">${value}</div>
+          <div class="text-xs text-zinc-400 mt-0.5">${label}</div>
+        </div>
+      `;
+    }
+
+    function renderAdminRegistrationsTable() {
+      const wrapper = document.getElementById('admin-registrations-table-wrapper');
+      if (!wrapper) return;
+      const rows = getFilteredAdminRegistrations();
+      if (rows.length === 0) {
+        wrapper.innerHTML = `
+          <div class="p-14 text-center text-zinc-400">
+            <i data-lucide="users" class="w-10 h-10 mx-auto mb-3 opacity-40"></i>
+            <p class="font-semibold text-white">No registrations added yet.</p>
+            <p class="text-sm mt-1">Click &ldquo;Add Registration&rdquo; to add a participant and set payment status.</p>
+          </div>
+        `;
+      } else {
+        wrapper.innerHTML = `
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-sm">
+              <thead class="bg-white/[0.04] text-xs uppercase tracking-wider text-zinc-400 border-b border-white/10">
+                <tr>
+                  <th class="px-5 py-3.5">Participant Name</th>
+                  <th class="px-5 py-3.5">To Pay (Amount)</th>
+                  <th class="px-5 py-3.5">Jama Kiya (Paid)</th>
+                  <th class="px-5 py-3.5">Reg. Status</th>
+                  <th class="px-5 py-3.5">Payment Status</th>
+                  <th class="px-5 py-3.5 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-white/5">
+                ${rows
+                  .map((r) => {
+                    const tot = Number(r.totalAmount) || 0;
+                    const paid = Number(r.paidAmount) || 0;
+                    const due = Math.max(0, tot - paid);
+                    return `
+                  <tr class="hover:bg-white/[0.03] transition-colors">
+                    <td class="px-5 py-4">
+                      <div class="font-semibold text-white">${escapeHtml(r.participantName)}</div>
+                      <div class="text-[11px] text-zinc-500 font-mono">${escapeHtml(r.phone || '')}${r.phone && r.notes ? ' • ' : ''}${escapeHtml(r.notes || '')}</div>
+                    </td>
+                    <td class="px-5 py-4 font-semibold text-zinc-200 font-mono">${formatINR(tot)}</td>
+                    <td class="px-5 py-4">
+                      <div class="font-bold text-emerald-400 font-mono">${formatINR(paid)}</div>
+                      <div class="text-[11px] ${due > 0 ? 'text-rose-300' : 'text-zinc-500'} font-mono">${due > 0 ? 'Due: ' + formatINR(due) : 'Cleared'}</div>
+                    </td>
+                    <td class="px-5 py-4">
+                      <span class="inline-flex px-2.5 py-1 rounded-full text-xs font-semibold ${getRegBadgeClasses(r.registrationStatus)}">${escapeHtml(r.registrationStatus)}</span>
+                    </td>
+                    <td class="px-5 py-4">
+                      <button onclick="quickTogglePaymentStatus('${r.id}', '${r.paymentStatus}')" title="Click to toggle Done / Not Done" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold cursor-pointer transition-transform active:scale-95 ${getPaymentBadgeClasses(r.paymentStatus)}">
+                        <span>${escapeHtml(r.paymentStatus)}</span>
+                        <i data-lucide="repeat" class="w-3 h-3 opacity-75"></i>
+                      </button>
+                    </td>
+                    <td class="px-5 py-4">
+                      <div class="flex items-center justify-end gap-1.5">
+                        <button onclick="openEditRegistrationModal('${r.id}')" class="p-2 rounded-lg hover:bg-emerald-500/20 text-zinc-400 hover:text-emerald-400" title="Edit Amount &amp; Status"><i data-lucide="square-pen" class="w-4 h-4"></i></button>
+                        <button onclick="openDeleteRegistrationModal('${r.id}')" class="p-2 rounded-lg hover:bg-rose-500/20 text-zinc-400 hover:text-rose-400" title="Delete"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                      </div>
+                    </td>
+                  </tr>`;
+                  })
+                  .join('')}
+              </tbody>
+            </table>
+          </div>
+        `;
+      }
+      refreshIcons();
+    }
+
+    function syncPaymentStatusFromAmounts(mode) {
+      const prefix = mode === 'edit' ? 'edit-reg' : 'add-reg';
+      const totalVal = Math.max(0, parseFloat(document.getElementById(`${prefix}-total-amount`)?.value) || 0);
+      const paidVal = Math.max(0, parseFloat(document.getElementById(`${prefix}-paid-amount`)?.value) || 0);
+      const statusSelect = document.getElementById(`${prefix}-payment`);
+      if (statusSelect) {
+        statusSelect.value = computePaymentStatus(totalVal, paidVal);
+      }
+    }
+
+    function renderModal() {
+      const root = document.getElementById('modal-root');
+      if (!state.modal) {
+        root.innerHTML = '';
+        return;
+      }
+
+      if (state.modal === 'add-registration') {
+        root.innerHTML = `
+          <div class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+            <form onsubmit="handleAddRegistrationSubmit(event)" class="w-full max-w-md p-6 sm:p-8 rounded-3xl bg-[#0B0B14] border border-white/15 shadow-2xl space-y-4 animate-fade-in">
+              <div class="flex items-center justify-between">
+                <h3 class="text-xl font-extrabold text-white">Add Registration (Admin)</h3>
+                <button type="button" onclick="closeModal()" class="text-zinc-400 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
+              </div>
+              <div id="add-reg-error" class="hidden p-3 rounded-xl bg-rose-500/15 border border-rose-500/30 text-xs text-rose-300"></div>
+              <div>
+                <label class="block text-xs text-zinc-400 mb-1">Participant Name *</label>
+                <input id="add-reg-name" type="text" required placeholder="e.g. Rohan Verma" class="w-full px-4 py-3 rounded-xl bg-black/40 border border-white/10 text-white placeholder-zinc-500 focus:outline-none focus:border-violet-500" />
+              </div>
+              <div>
+                <label class="block text-xs text-zinc-400 mb-1">Phone (Admin Reference)</label>
+                <input id="add-reg-phone" type="text" placeholder="Optional phone number" class="w-full px-4 py-3 rounded-xl bg-black/40 border border-white/10 text-white placeholder-zinc-500 focus:outline-none focus:border-violet-500" />
+              </div>
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs text-zinc-400 mb-1">Kitna Dalna Hai (Total ₹)</label>
+                  <input id="add-reg-total-amount" type="number" min="0" step="any" value="0" oninput="syncPaymentStatusFromAmounts('add')" class="w-full px-4 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-sm focus:outline-none focus:border-violet-500" />
+                </div>
+                <div>
+                  <label class="block text-xs text-zinc-400 mb-1">Kitna Jama Kiya (Paid ₹)</label>
+                  <input id="add-reg-paid-amount" type="number" min="0" step="any" value="0" oninput="syncPaymentStatusFromAmounts('add')" class="w-full px-4 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-sm focus:outline-none focus:border-emerald-500" />
+                </div>
+              </div>
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs text-zinc-400 mb-1">Registration Status</label>
+                  <select id="add-reg-status" class="w-full px-3 py-2.5 rounded-xl bg-[#0B0B14] border border-white/10 text-white text-sm focus:outline-none focus:border-violet-500">
+                    <option value="Registered" selected>Registered</option>
+                    <option value="Pending">Pending</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-xs text-zinc-400 mb-1">Payment Status</label>
+                  <select id="add-reg-payment" class="w-full px-3 py-2.5 rounded-xl bg-[#0B0B14] border border-white/10 text-white text-sm focus:outline-none focus:border-violet-500">
+                    <option value="Not Done" selected>Not Done</option>
+                    <option value="Done">Done</option>
+                  </select>
+                </div>
+              </div>
+              <div>
+                <label class="block text-xs text-zinc-400 mb-1">Public Status Note (Optional)</label>
+                <input id="add-reg-notes" type="text" placeholder="e.g. VIP Pass / Counter Paid" class="w-full px-4 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white placeholder-zinc-500 focus:outline-none focus:border-violet-500 text-sm" />
+              </div>
+              <button type="submit" class="w-full py-3.5 rounded-xl bg-gradient-to-r from-violet-600 to-blue-600 hover:from-violet-500 hover:to-blue-500 text-white font-bold">Save Registration</button>
+            </form>
+          </div>
+        `;
+      } else if (state.modal === 'edit-registration' && state.selectedRegistration) {
+        const r = state.selectedRegistration;
+        root.innerHTML = `
+          <div class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+            <form onsubmit="handleEditRegistrationSubmit(event)" class="w-full max-w-md p-6 sm:p-8 rounded-3xl bg-[#0B0B14] border border-white/15 shadow-2xl space-y-4 animate-fade-in">
+              <div class="flex items-center justify-between">
+                <h3 class="text-lg font-extrabold text-white">Update Status — ${escapeHtml(r.participantName)}</h3>
+                <button type="button" onclick="closeModal()" class="text-zinc-400 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
+              </div>
+              <div>
+                <label class="block text-xs text-zinc-400 mb-1">Participant Name *</label>
+                <input id="edit-reg-name" type="text" required value="${escapeHtml(r.participantName)}" class="w-full px-4 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-sm focus:outline-none focus:border-violet-500" />
+              </div>
+              <div>
+                <label class="block text-xs text-zinc-400 mb-1">Phone</label>
+                <input id="edit-reg-phone" type="text" value="${escapeHtml(r.phone || '')}" class="w-full px-4 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-sm focus:outline-none focus:border-violet-500" />
+              </div>
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs text-zinc-400 mb-1">Kitna Dalna Hai (Total ₹)</label>
+                  <input id="edit-reg-total-amount" type="number" min="0" step="any" value="${Number(r.totalAmount) || 0}" oninput="syncPaymentStatusFromAmounts('edit')" class="w-full px-4 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-sm focus:outline-none focus:border-violet-500" />
+                </div>
+                <div>
+                  <label class="block text-xs text-zinc-400 mb-1">Kitna Jama Kiya (Paid ₹)</label>
+                  <input id="edit-reg-paid-amount" type="number" min="0" step="any" value="${Number(r.paidAmount) || 0}" oninput="syncPaymentStatusFromAmounts('edit')" class="w-full px-4 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-sm focus:outline-none focus:border-emerald-500" />
+                </div>
+              </div>
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs text-zinc-400 mb-1">Registration Status</label>
+                  <select id="edit-reg-status" class="w-full px-3 py-2.5 rounded-xl bg-[#0B0B14] border border-white/10 text-white text-sm focus:outline-none focus:border-violet-500">
+                    <option value="Registered" ${r.registrationStatus === 'Registered' ? 'selected' : ''}>Registered</option>
+                    <option value="Pending" ${r.registrationStatus === 'Pending' ? 'selected' : ''}>Pending</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-xs text-zinc-400 mb-1">Payment Status</label>
+                  <select id="edit-reg-payment" class="w-full px-3 py-2.5 rounded-xl bg-[#0B0B14] border border-white/10 text-white text-sm focus:outline-none focus:border-violet-500">
+                    <option value="Done" ${r.paymentStatus === 'Done' ? 'selected' : ''}>Done</option>
+                    <option value="Not Done" ${r.paymentStatus === 'Not Done' ? 'selected' : ''}>Not Done</option>
+                  </select>
+                </div>
+              </div>
+              <div>
+                <label class="block text-xs text-zinc-400 mb-1">Public Status Note</label>
+                <input id="edit-reg-notes" type="text" value="${escapeHtml(r.notes || '')}" class="w-full px-4 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-sm focus:outline-none focus:border-violet-500" />
+              </div>
+              <button type="submit" class="w-full py-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold">Save Changes</button>
+            </form>
+          </div>
+        `;
+      } else if (state.modal === 'delete-registration' && state.selectedRegistration) {
+        const r = state.selectedRegistration;
+        root.innerHTML = `
+          <div class="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+            <div class="w-full max-w-sm p-6 rounded-3xl bg-[#0B0B14] border border-white/15 shadow-2xl animate-fade-in">
+              <h3 class="text-lg font-bold text-white mb-2">Delete Registration?</h3>
+              <p class="text-sm text-zinc-400 mb-6">Remove <span class="text-white font-semibold">${escapeHtml(r.participantName)}</span> from the status list? This cannot be undone.</p>
+              <div class="flex gap-3 justify-end">
+                <button onclick="closeModal()" class="px-4 py-2 rounded-xl bg-white/5 text-sm text-zinc-300 hover:bg-white/10">Cancel</button>
+                <button onclick="confirmDeleteRegistration()" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-sm font-semibold text-white">Delete</button>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+      refreshIcons();
+    }
+
+    function renderApp() {
+      const root = document.getElementById('app-root');
+      if (state.activeView === 'home') {
+        root.innerHTML = renderHomeView();
+        startCountdown();
+        renderPublicStatusList();
+      } else if (state.activeView === 'admin-login') {
+        if (countdownInterval) clearInterval(countdownInterval);
+        root.innerHTML = renderAdminLoginView();
+      } else if (state.activeView === 'admin-dashboard' && state.isAdminAuth) {
+        if (countdownInterval) clearInterval(countdownInterval);
+        root.innerHTML = renderAdminDashboardView();
+        if (state.adminTab === 'overview') renderAdminRegistrationsTable();
+      }
+      refreshIcons();
+    }
+
+    function render() {
+      renderHeader();
+      renderApp();
+      renderModal();
+    }
+
+    window.addEventListener('DOMContentLoaded', async () => {
+      render();
+      if (!supabaseClient) {
+        console.error('Supabase SDK failed to load. Public website is shown, but admin login and cloud sync need internet access.');
+        return;
+      }
+      await loadGlobalDataFromSupabase();
+      subscribeRealtime();
+      try {
+        const { data: { user } } = await supabaseClient.auth.getUser();
+        if (user) {
+          const { data: profile, error } = await supabaseClient.from('admin_profiles').select('role').eq('id', user.id).maybeSingle();
+          if (!error && profile && ['admin', 'superadmin'].includes(profile.role)) {
+            state.isAdminAuth = true;
+            state.adminEmail = user.email || '';
+            state.activeView = 'admin-dashboard';
+            await loadGlobalDataFromSupabase();
+            render();
+          } else {
+            if (supabaseClient) await supabaseClient.auth.signOut();
+          }
+        }
+      } catch (error) {
+        console.error('Could not restore admin session:', error);
+      }
+    });
+  </script>
 </body>
 </html>
