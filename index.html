@@ -104,6 +104,7 @@
         <button onclick="scrollToSection('home')" class="hover:text-white transition-colors">Home</button>
         <button onclick="scrollToSection('status-board')" class="text-violet-300 hover:text-white font-semibold transition-colors">Status</button>
         <button onclick="scrollToSection('expense-ledger')" class="hover:text-white transition-colors">Expense Ledger</button>
+        <button onclick="scrollToSection('event-gallery')" class="text-fuchsia-300 hover:text-white font-semibold transition-colors">Gallery</button>
         <button onclick="scrollToSection('feedback')" class="hover:text-white transition-colors">Feedback</button>
       </nav>
 
@@ -145,6 +146,10 @@
       ledgerBtnText: 'View Expense Ledger',
       ledgerSubLabel: 'Transparent Accounting',
       ledgerTitle: 'Expense Ledger',
+      galleryBtnText: 'Open Gallery',
+      gallerySubLabel: 'Photos & Videos',
+      galleryTitle: 'Event Gallery',
+      externalGalleryUrl: 'https://event.pics/after-party',
       feedbackBtnText: 'Share Feedback',
       feedbackSubLabel: 'Student Voices',
       feedbackTitle: 'Approved Feedback',
@@ -154,6 +159,7 @@
     const STORAGE_KEYS = {
       registrations: 'aura_registrations_cache',
       expenses: 'aura_expenses_cache',
+      gallery: 'aura_gallery_cache',
       feedback: 'aura_empty_feedback',
       siteConfig: 'aura_site_config',
     };
@@ -203,6 +209,15 @@ CREATE TABLE IF NOT EXISTS public.expenses (
   created_at TIMESTAMPTZ DEFAULT now()
 );
 
+CREATE TABLE IF NOT EXISTS public.gallery_items (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  title TEXT NOT NULL,
+  uploader_name TEXT DEFAULT 'Guest',
+  media_type TEXT NOT NULL DEFAULT 'photo' CHECK (media_type IN ('photo', 'video')),
+  media_url TEXT NOT NULL,
+  created_at TIMESTAMPTZ DEFAULT now()
+);
+
 CREATE TABLE IF NOT EXISTS public.feedback (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   student_name TEXT NOT NULL,
@@ -216,6 +231,7 @@ ALTER TABLE public.admin_profiles ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.registrations ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.site_config ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.expenses ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.gallery_items ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.feedback ENABLE ROW LEVEL SECURITY;
 
 DROP POLICY IF EXISTS "Admins can read own profile" ON public.admin_profiles;
@@ -248,6 +264,27 @@ CREATE POLICY "Admin manages expenses"
   USING (EXISTS (SELECT 1 FROM public.admin_profiles WHERE id = auth.uid()))
   WITH CHECK (EXISTS (SELECT 1 FROM public.admin_profiles WHERE id = auth.uid()));
 
+DROP POLICY IF EXISTS "Public can view gallery_items" ON public.gallery_items;
+CREATE POLICY "Public can view gallery_items"
+  ON public.gallery_items FOR SELECT TO anon, authenticated
+  USING (true);
+
+DROP POLICY IF EXISTS "Public can insert gallery_items" ON public.gallery_items;
+CREATE POLICY "Public can insert gallery_items"
+  ON public.gallery_items FOR INSERT TO anon, authenticated
+  WITH CHECK (true);
+
+DROP POLICY IF EXISTS "Admin manages gallery_items" ON public.gallery_items;
+CREATE POLICY "Admin manages gallery_items"
+  ON public.gallery_items FOR ALL TO authenticated
+  USING (EXISTS (SELECT 1 FROM public.admin_profiles WHERE id = auth.uid()))
+  WITH CHECK (EXISTS (SELECT 1 FROM public.admin_profiles WHERE id = auth.uid()));
+
+-- Optional Supabase Storage bucket ('event-gallery') for direct photo & video uploads:
+-- INSERT INTO storage.buckets (id, name, public) VALUES ('event-gallery', 'event-gallery', true) ON CONFLICT (id) DO NOTHING;
+-- CREATE POLICY "Public read event-gallery" ON storage.objects FOR SELECT TO anon, authenticated USING (bucket_id = 'event-gallery');
+-- CREATE POLICY "Public upload event-gallery" ON storage.objects FOR INSERT TO anon, authenticated WITH CHECK (bucket_id = 'event-gallery');
+
 DROP POLICY IF EXISTS "Public read approved feedback" ON public.feedback;
 CREATE POLICY "Public read approved feedback" ON public.feedback FOR SELECT USING (status = 'Approved');
 
@@ -266,9 +303,10 @@ CREATE POLICY "Admin manage feedback" ON public.feedback FOR ALL TO authenticate
 
 GRANT USAGE ON SCHEMA public TO anon, authenticated;
 GRANT SELECT ON public.admin_profiles TO authenticated;
-GRANT SELECT ON public.registrations, public.site_config, public.expenses TO anon, authenticated;
+GRANT SELECT ON public.registrations, public.site_config, public.expenses, public.gallery_items TO anon, authenticated;
+GRANT INSERT ON public.gallery_items TO anon, authenticated;
 GRANT SELECT, INSERT ON public.feedback TO anon, authenticated;
-GRANT ALL ON public.registrations, public.site_config, public.expenses, public.feedback TO authenticated;
+GRANT ALL ON public.registrations, public.site_config, public.expenses, public.gallery_items, public.feedback TO authenticated;
 
 NOTIFY pgrst, 'reload schema';`;
 
@@ -323,11 +361,14 @@ NOTIFY pgrst, 'reload schema';`;
       siteConfig: loadSiteConfig(),
       registrations: loadStorage(STORAGE_KEYS.registrations, []),
       expenses: loadStorage(STORAGE_KEYS.expenses, []),
+      galleryItems: loadStorage(STORAGE_KEYS.gallery, []),
       feedbacks: loadStorage(STORAGE_KEYS.feedback, []),
 
       publicStatusSearch: '',
       publicPaymentFilter: 'All',
       publicExpenseSearch: '',
+      galleryFilter: 'All',
+      gallerySearch: '',
       adminSearchQuery: '',
       adminPaymentFilter: 'All',
       adminExpenseSearch: '',
@@ -336,6 +377,7 @@ NOTIFY pgrst, 'reload schema';`;
       modal: null,
       selectedRegistration: null,
       selectedExpense: null,
+      selectedGalleryItem: null,
     };
 
     let countdownInterval = null;
@@ -396,6 +438,22 @@ NOTIFY pgrst, 'reload schema';`;
           saveStorage(STORAGE_KEYS.expenses, state.expenses);
         }
 
+        const { data: galRows, error: galErr } = await supabaseClient
+          .from('gallery_items')
+          .select('*')
+          .order('created_at', { ascending: false });
+        if (!galErr && Array.isArray(galRows)) {
+          state.galleryItems = galRows.map((g) => ({
+            id: g.id,
+            title: g.title || 'Event Moment',
+            uploaderName: g.uploader_name || 'Guest',
+            mediaType: g.media_type === 'video' ? 'video' : 'photo',
+            mediaUrl: g.media_url || '',
+            createdAt: g.created_at,
+          }));
+          saveStorage(STORAGE_KEYS.gallery, state.galleryItems);
+        }
+
         const { data: fbRows, error: fbErr } = await supabaseClient
           .from('feedback')
           .select('*')
@@ -430,6 +488,9 @@ NOTIFY pgrst, 'reload schema';`;
             loadGlobalDataFromSupabase();
           })
           .on('postgres_changes', { event: '*', schema: 'public', table: 'expenses' }, () => {
+            loadGlobalDataFromSupabase();
+          })
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'gallery_items' }, () => {
             loadGlobalDataFromSupabase();
           })
           .on('postgres_changes', { event: '*', schema: 'public', table: 'feedback' }, () => {
@@ -678,10 +739,48 @@ NOTIFY pgrst, 'reload schema';`;
       renderModal();
     }
 
+    function openUploadGalleryModal() {
+      state.selectedGalleryItem = null;
+      state.modal = 'upload-gallery';
+      renderModal();
+    }
+
+    function openGalleryLightbox(itemId) {
+      const found = state.galleryItems.find((g) => g.id === itemId);
+      if (!found) return;
+      state.selectedGalleryItem = found;
+      state.modal = 'view-gallery-item';
+      renderModal();
+    }
+
+    async function deleteGalleryItem(itemId) {
+      if (!state.isAdminAuth) {
+        showToast('Only logged-in admins can delete gallery items.', 'error');
+        return;
+      }
+      if (supabaseClient) {
+        const { error } = await supabaseClient.from('gallery_items').delete().eq('id', itemId);
+        if (error) {
+          showToast('Delete failed: ' + error.message, 'error');
+          return;
+        }
+        await loadGlobalDataFromSupabase();
+      } else {
+        state.galleryItems = state.galleryItems.filter((g) => g.id !== itemId);
+        saveStorage(STORAGE_KEYS.gallery, state.galleryItems);
+        render();
+      }
+      if (state.selectedGalleryItem && state.selectedGalleryItem.id === itemId) {
+        closeModal();
+      }
+      showToast('Removed from gallery.', 'info');
+    }
+
     function closeModal() {
       state.modal = null;
       state.selectedRegistration = null;
       state.selectedExpense = null;
+      state.selectedGalleryItem = null;
       renderModal();
     }
 
@@ -1063,6 +1162,120 @@ NOTIFY pgrst, 'reload schema';`;
       showToast('Expense entry deleted.', 'info');
     }
 
+    function fileToDataUrl(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = () => reject(new Error('Could not read selected file.'));
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function handleGalleryUploadSubmit(e) {
+      e.preventDefault();
+      const uploaderName = (document.getElementById('gal-uploader')?.value || '').trim() || 'Guest';
+      const titleInput = (document.getElementById('gal-title')?.value || '').trim();
+      const fileInput = document.getElementById('gal-file');
+      const linkInput = (document.getElementById('gal-link')?.value || '').trim();
+      const errorBox = document.getElementById('gal-upload-error');
+      const submitBtn = document.getElementById('gal-upload-submit');
+
+      const file = fileInput && fileInput.files && fileInput.files[0] ? fileInput.files[0] : null;
+
+      if (!file && !linkInput) {
+        errorBox.textContent = 'Please select a photo/video file OR paste a photo/video link.';
+        errorBox.classList.remove('hidden');
+        return;
+      }
+
+      errorBox.classList.add('hidden');
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.textContent = 'Uploading...';
+      }
+
+      try {
+        let mediaUrl = linkInput;
+        let mediaType = 'photo';
+
+        if (file) {
+          const isVideo = file.type.startsWith('video/') || /\.(mp4|webm|mov|m4v|ogg)$/i.test(file.name);
+          mediaType = isVideo ? 'video' : 'photo';
+
+          let uploadedToStorage = false;
+          if (supabaseClient) {
+            const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+            const path = `uploads/${Date.now()}_${safeName}`;
+            const { error: upErr } = await supabaseClient.storage
+              .from('event-gallery')
+              .upload(path, file, { cacheControl: '3600', upsert: false });
+            if (!upErr) {
+              const { data: pubData } = supabaseClient.storage.from('event-gallery').getPublicUrl(path);
+              if (pubData && pubData.publicUrl) {
+                mediaUrl = pubData.publicUrl;
+                uploadedToStorage = true;
+              }
+            }
+          }
+
+          if (!uploadedToStorage) {
+            if (isVideo && file.size > 8 * 1024 * 1024) {
+              throw new Error('For large videos (>8MB), set up the Supabase "event-gallery" storage bucket or paste a direct video link.');
+            }
+            mediaUrl = await fileToDataUrl(file);
+          }
+        } else {
+          const lower = linkInput.toLowerCase();
+          if (/\.(mp4|webm|mov|m4v|ogg)(\?|$)/.test(lower)) {
+            mediaType = 'video';
+          }
+        }
+
+        const finalTitle = titleInput || (file ? file.name.replace(/\.[^/.]+$/, '') : 'Event Highlight');
+
+        if (supabaseClient) {
+          const { error: dbErr } = await supabaseClient
+            .from('gallery_items')
+            .insert([{
+              title: finalTitle,
+              uploader_name: uploaderName,
+              media_type: mediaType,
+              media_url: mediaUrl,
+            }]);
+
+          if (!dbErr) {
+            await loadGlobalDataFromSupabase();
+            closeModal();
+            showToast(`Uploaded ${mediaType} to Event Gallery!`, 'success');
+            return;
+          }
+        }
+
+        // Local fallback so uploads still appear immediately even before SQL table is run
+        const localItem = {
+          id: 'local_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
+          title: finalTitle,
+          uploaderName,
+          mediaType,
+          mediaUrl,
+          createdAt: new Date().toISOString(),
+        };
+        state.galleryItems = [localItem, ...state.galleryItems];
+        saveStorage(STORAGE_KEYS.gallery, state.galleryItems);
+        closeModal();
+        renderPublicGalleryList();
+        showToast(`Uploaded ${mediaType} to Event Gallery!`, 'success');
+      } catch (err) {
+        errorBox.textContent = err.message || 'Upload failed. Please try again.';
+        errorBox.classList.remove('hidden');
+        showToast(errorBox.textContent, 'error');
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.textContent = 'Upload to Gallery';
+        }
+      }
+    }
+
     async function handleFeedbackSubmit(e) {
       e.preventDefault();
       const studentName = document.getElementById('fb-name').value.trim();
@@ -1173,6 +1386,30 @@ NOTIFY pgrst, 'reload schema';`;
             (r.notes || '').toLowerCase().includes(q);
           const matchesPayment = state.adminPaymentFilter === 'All' || r.paymentStatus === state.adminPaymentFilter;
           return matchesSearch && matchesPayment;
+        });
+    }
+
+    function handleGalleryFilter(val) {
+      state.galleryFilter = val;
+      renderPublicGalleryList();
+    }
+
+    function handleGallerySearch(val) {
+      state.gallerySearch = val;
+      renderPublicGalleryList();
+    }
+
+    function getFilteredGalleryItems() {
+      const q = (state.gallerySearch || '').toLowerCase().trim();
+      return [...state.galleryItems]
+        .sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0))
+        .filter((item) => {
+          const matchesType = state.galleryFilter === 'All' || item.mediaType === state.galleryFilter;
+          const matchesSearch =
+            !q ||
+            (item.title || '').toLowerCase().includes(q) ||
+            (item.uploaderName || '').toLowerCase().includes(q);
+          return matchesType && matchesSearch;
         });
     }
 
@@ -1315,6 +1552,7 @@ NOTIFY pgrst, 'reload schema';`;
           <button onclick="scrollToSection('home')" class="py-2.5 px-3 text-left rounded-xl hover:bg-white/5 text-zinc-200">Home</button>
           <button onclick="scrollToSection('status-board')" class="py-2.5 px-3 text-left rounded-xl bg-violet-500/15 text-violet-200 font-semibold">Registration &amp; Payment Status</button>
           <button onclick="scrollToSection('expense-ledger')" class="py-2.5 px-3 text-left rounded-xl hover:bg-white/5 text-zinc-200">Expense Ledger</button>
+          <button onclick="scrollToSection('event-gallery')" class="py-2.5 px-3 text-left rounded-xl bg-fuchsia-500/15 text-fuchsia-200 font-semibold">Event Gallery</button>
           <button onclick="scrollToSection('feedback')" class="py-2.5 px-3 text-left rounded-xl hover:bg-white/5 text-zinc-200">Feedback</button>
           <button onclick="setView('${state.isAdminAuth ? 'admin-dashboard' : 'admin-login'}')" class="py-2.5 px-3 text-left rounded-xl border border-white/10 text-violet-300 flex items-center gap-2">
             <i data-lucide="lock" class="w-4 h-4"></i>
@@ -1394,6 +1632,9 @@ NOTIFY pgrst, 'reload schema';`;
                 <button onclick="scrollToSection('expense-ledger')" class="w-full sm:w-auto px-8 py-4 rounded-2xl bg-white/5 hover:bg-white/10 border border-white/15 backdrop-blur-md text-white font-semibold text-base transition-all flex items-center justify-center gap-2">
                   <i data-lucide="receipt" class="w-4 h-4 text-fuchsia-400"></i> ${escapeHtml(cfg.ledgerBtnText || 'View Expense Ledger')}
                 </button>
+                <button onclick="scrollToSection('event-gallery')" class="w-full sm:w-auto px-8 py-4 rounded-2xl bg-fuchsia-600/20 hover:bg-fuchsia-600/30 border border-fuchsia-500/40 backdrop-blur-md text-fuchsia-100 font-semibold text-base transition-all flex items-center justify-center gap-2">
+                  <i data-lucide="images" class="w-4 h-4 text-fuchsia-300"></i> ${escapeHtml(cfg.galleryBtnText || 'Open Gallery')}
+                </button>
                 <button onclick="scrollToSection('feedback')" class="w-full sm:w-auto px-8 py-4 rounded-2xl bg-white/5 hover:bg-white/10 border border-white/15 backdrop-blur-md text-white font-semibold text-base transition-all flex items-center justify-center gap-2">
                   ${escapeHtml(cfg.feedbackBtnText)} <i data-lucide="chevron-right" class="w-4 h-4"></i>
                 </button>
@@ -1471,6 +1712,39 @@ NOTIFY pgrst, 'reload schema';`;
             </div>
 
             <div id="public-expense-list-wrapper" class="rounded-3xl glass-card overflow-hidden"></div>
+          </section>
+
+          <!-- EVENT GALLERY SECTION (PHOTOS & VIDEOS) -->
+          <section id="event-gallery" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20 border-t border-white/5">
+            <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-5 mb-8">
+              <div>
+                <div class="text-xs font-bold tracking-[0.25em] text-fuchsia-400 uppercase mb-3">${escapeHtml(cfg.gallerySubLabel || 'Photos & Videos')}</div>
+                <h2 class="text-3xl sm:text-4xl font-extrabold text-white">${escapeHtml(cfg.galleryTitle || 'Event Gallery')}</h2>
+                <p class="text-sm text-zinc-400 mt-2">Everyone can upload photos and videos and view all shared event memories here.</p>
+              </div>
+              <div class="flex flex-wrap items-center gap-3">
+                <button onclick="openUploadGalleryModal()" class="px-5 py-3 rounded-xl bg-gradient-to-r from-violet-600 via-purple-600 to-fuchsia-600 hover:from-violet-500 hover:to-fuchsia-500 text-white text-sm font-bold shadow-[0_0_25px_rgba(168,85,247,0.45)] flex items-center gap-2 transition-all">
+                  <i data-lucide="upload-cloud" class="w-4 h-4"></i> Upload Photo / Video
+                </button>
+                <a href="${escapeHtml(cfg.externalGalleryUrl || 'https://event.pics/after-party')}" target="_blank" rel="noopener noreferrer" class="px-4 py-3 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 text-zinc-200 hover:text-white text-sm font-semibold flex items-center gap-2 transition-all">
+                  <i data-lucide="external-link" class="w-4 h-4 text-violet-400"></i> Event.pics Album
+                </a>
+              </div>
+            </div>
+
+            <div class="flex flex-col sm:flex-row gap-3 justify-between items-stretch sm:items-center mb-6">
+              <div class="flex items-center gap-2">
+                <button onclick="handleGalleryFilter('All')" class="px-3.5 py-2 rounded-xl text-xs font-bold border transition-all ${state.galleryFilter === 'All' ? 'bg-violet-600 text-white border-violet-500' : 'bg-white/5 text-zinc-300 border-white/10 hover:bg-white/10'}">All Media</button>
+                <button onclick="handleGalleryFilter('photo')" class="px-3.5 py-2 rounded-xl text-xs font-bold border transition-all ${state.galleryFilter === 'photo' ? 'bg-violet-600 text-white border-violet-500' : 'bg-white/5 text-zinc-300 border-white/10 hover:bg-white/10'}">Photos</button>
+                <button onclick="handleGalleryFilter('video')" class="px-3.5 py-2 rounded-xl text-xs font-bold border transition-all ${state.galleryFilter === 'video' ? 'bg-violet-600 text-white border-violet-500' : 'bg-white/5 text-zinc-300 border-white/10 hover:bg-white/10'}">Videos</button>
+              </div>
+              <div class="relative">
+                <i data-lucide="search" class="w-4 h-4 text-zinc-500 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                <input type="text" value="${escapeHtml(state.gallerySearch)}" oninput="handleGallerySearch(this.value)" placeholder="Search photo/video or uploader..." class="w-full sm:w-64 pl-10 pr-4 py-2.5 rounded-xl bg-white/5 border border-white/10 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-violet-500" />
+              </div>
+            </div>
+
+            <div id="public-gallery-list-wrapper"></div>
           </section>
 
           <!-- STUDENT FEEDBACK SECTION -->
@@ -1561,6 +1835,7 @@ NOTIFY pgrst, 'reload schema';`;
                 <button onclick="scrollToSection('home')" class="hover:text-white transition-colors">Home</button>
                 <button onclick="scrollToSection('status-board')" class="hover:text-white transition-colors">Status</button>
                 <button onclick="scrollToSection('expense-ledger')" class="hover:text-white transition-colors">Expense Ledger</button>
+                <button onclick="scrollToSection('event-gallery')" class="hover:text-white transition-colors">Gallery</button>
                 <button onclick="scrollToSection('feedback')" class="hover:text-white transition-colors">Feedback</button>
               </div>
             </div>
@@ -1669,6 +1944,73 @@ NOTIFY pgrst, 'reload schema';`;
                 </tr>
               </tfoot>
             </table>
+          </div>
+        `;
+      }
+      refreshIcons();
+    }
+
+    function renderPublicGalleryList() {
+      const wrapper = document.getElementById('public-gallery-list-wrapper');
+      if (!wrapper) return;
+      const items = getFilteredGalleryItems();
+
+      if (items.length === 0) {
+        wrapper.innerHTML = `
+          <div class="p-14 text-center rounded-3xl glass-card border-dashed border-white/15">
+            <div class="w-14 h-14 mx-auto mb-4 rounded-2xl bg-fuchsia-500/10 border border-fuchsia-500/20 flex items-center justify-center">
+              <i data-lucide="images" class="w-7 h-7 text-fuchsia-400"></i>
+            </div>
+            <h3 class="text-lg font-bold text-white mb-1">No photos or videos uploaded yet.</h3>
+            <p class="text-sm text-zinc-400 mb-5">Click &ldquo;Upload Photo / Video&rdquo; to share moments with everyone.</p>
+            <button onclick="openUploadGalleryModal()" class="px-5 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-sm font-bold inline-flex items-center gap-2">
+              <i data-lucide="upload-cloud" class="w-4 h-4"></i> Upload First Photo / Video
+            </button>
+          </div>
+        `;
+      } else {
+        wrapper.innerHTML = `
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+            ${items
+              .map(
+                (item) => `
+              <div class="rounded-3xl glass-card overflow-hidden flex flex-col justify-between group">
+                <div onclick="openGalleryLightbox('${item.id}')" class="relative aspect-video bg-black/60 cursor-pointer overflow-hidden">
+                  ${
+                    item.mediaType === 'video'
+                      ? `<video src="${escapeHtml(item.mediaUrl)}" class="w-full h-full object-cover" muted playsinline preload="metadata"></video>
+                         <div class="absolute inset-0 bg-black/30 flex items-center justify-center group-hover:bg-black/20 transition-colors">
+                           <div class="w-12 h-12 rounded-full bg-fuchsia-600/90 text-white flex items-center justify-center shadow-lg">
+                             <i data-lucide="play" class="w-5 h-5 fill-current ml-0.5"></i>
+                           </div>
+                         </div>`
+                      : `<img src="${escapeHtml(item.mediaUrl)}" alt="${escapeHtml(item.title)}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" loading="lazy" />`
+                  }
+                  <span class="absolute top-3 left-3 px-2.5 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider bg-black/65 backdrop-blur-md text-white border border-white/15">
+                    ${item.mediaType === 'video' ? 'Video' : 'Photo'}
+                  </span>
+                </div>
+                <div class="p-4 flex items-center justify-between gap-3">
+                  <div class="min-w-0">
+                    <div class="font-bold text-white text-sm truncate">${escapeHtml(item.title)}</div>
+                    <div class="text-xs text-zinc-400 truncate mt-0.5">By ${escapeHtml(item.uploaderName || 'Guest')}</div>
+                  </div>
+                  <div class="flex items-center gap-1.5 shrink-0">
+                    <button onclick="openGalleryLightbox('${item.id}')" class="px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-semibold text-zinc-200">
+                      View
+                    </button>
+                    ${
+                      state.isAdminAuth
+                        ? `<button onclick="deleteGalleryItem('${item.id}')" class="p-1.5 rounded-lg hover:bg-rose-500/20 text-zinc-400 hover:text-rose-400" title="Delete">
+                             <i data-lucide="trash-2" class="w-4 h-4"></i>
+                           </button>`
+                        : ''
+                    }
+                  </div>
+                </div>
+              </div>`
+              )
+              .join('')}
           </div>
         `;
       }
@@ -2392,6 +2734,59 @@ NOTIFY pgrst, 'reload schema';`;
             </div>
           </div>
         `;
+      } else if (state.modal === 'upload-gallery') {
+        root.innerHTML = `
+          <div class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+            <form onsubmit="handleGalleryUploadSubmit(event)" class="w-full max-w-md p-6 sm:p-8 rounded-3xl bg-[#0B0B14] border border-white/15 shadow-2xl space-y-4 animate-fade-in">
+              <div class="flex items-center justify-between">
+                <h3 class="text-xl font-extrabold text-white">Upload Photo or Video</h3>
+                <button type="button" onclick="closeModal()" class="text-zinc-400 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
+              </div>
+              <div id="gal-upload-error" class="hidden p-3 rounded-xl bg-rose-500/15 border border-rose-500/30 text-xs text-rose-300"></div>
+              <div>
+                <label class="block text-xs text-zinc-400 mb-1">Your Name</label>
+                <input id="gal-uploader" type="text" placeholder="e.g. Aarav" class="w-full px-4 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white placeholder-zinc-500 focus:outline-none focus:border-violet-500 text-sm" />
+              </div>
+              <div>
+                <label class="block text-xs text-zinc-400 mb-1">Caption / Title</label>
+                <input id="gal-title" type="text" placeholder="e.g. Dance floor night" class="w-full px-4 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white placeholder-zinc-500 focus:outline-none focus:border-violet-500 text-sm" />
+              </div>
+              <div>
+                <label class="block text-xs text-zinc-400 mb-1">Choose Photo or Video File</label>
+                <input id="gal-file" type="file" accept="image/*,video/*" class="w-full px-3 py-2 rounded-xl bg-black/40 border border-white/10 text-zinc-300 text-xs file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-violet-600 file:text-white file:font-semibold hover:file:bg-violet-500" />
+              </div>
+              <div>
+                <label class="block text-xs text-zinc-400 mb-1">Or Direct Photo / Video URL (Optional)</label>
+                <input id="gal-link" type="url" placeholder="https://..." class="w-full px-4 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white placeholder-zinc-500 focus:outline-none focus:border-violet-500 text-sm" />
+              </div>
+              <button id="gal-upload-submit" type="submit" class="w-full py-3.5 rounded-xl bg-gradient-to-r from-violet-600 to-fuchsia-600 hover:from-violet-500 hover:to-fuchsia-500 text-white font-bold">Upload to Gallery</button>
+            </form>
+          </div>
+        `;
+      } else if (state.modal === 'view-gallery-item' && state.selectedGalleryItem) {
+        const g = state.selectedGalleryItem;
+        root.innerHTML = `
+          <div class="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4">
+            <div class="w-full max-w-3xl rounded-3xl bg-[#0B0B14] border border-white/15 shadow-2xl overflow-hidden animate-fade-in">
+              <div class="flex items-center justify-between px-5 py-4 border-b border-white/10">
+                <div>
+                  <h3 class="font-bold text-white">${escapeHtml(g.title)}</h3>
+                  <p class="text-xs text-zinc-400">Uploaded by ${escapeHtml(g.uploaderName || 'Guest')}</p>
+                </div>
+                <button type="button" onclick="closeModal()" class="p-2 rounded-xl bg-white/5 hover:bg-white/10 text-zinc-300 hover:text-white">
+                  <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+              </div>
+              <div class="bg-black flex items-center justify-center max-h-[75vh] overflow-hidden">
+                ${
+                  g.mediaType === 'video'
+                    ? `<video src="${escapeHtml(g.mediaUrl)}" controls autoplay class="max-h-[72vh] w-full object-contain"></video>`
+                    : `<img src="${escapeHtml(g.mediaUrl)}" alt="${escapeHtml(g.title)}" class="max-h-[72vh] w-full object-contain" />`
+                }
+              </div>
+            </div>
+          </div>
+        `;
       }
       refreshIcons();
     }
@@ -2403,6 +2798,7 @@ NOTIFY pgrst, 'reload schema';`;
         startCountdown();
         renderPublicStatusList();
         renderPublicExpenseList();
+        renderPublicGalleryList();
       } else if (state.activeView === 'admin-login') {
         if (countdownInterval) clearInterval(countdownInterval);
         root.innerHTML = renderAdminLoginView();
