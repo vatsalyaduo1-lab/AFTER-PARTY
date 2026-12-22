@@ -146,9 +146,10 @@
       ledgerBtnText: 'View Expense Ledger',
       ledgerSubLabel: 'Transparent Accounting',
       ledgerTitle: 'Expense Ledger',
-      galleryBtnText: 'Open Gallery',
-      gallerySubLabel: 'Photos & Videos',
+      galleryBtnText: 'Open Event.pics',
+      gallerySubLabel: 'Event.pics Link',
       galleryTitle: 'Event Gallery',
+      galleryNote: 'Bas ye Event.pics ki link hai — isme saare photos upload kar do.',
       externalGalleryUrl: 'https://event.pics/after-party',
       feedbackBtnText: 'Share Feedback',
       feedbackSubLabel: 'Student Voices',
@@ -1714,37 +1715,21 @@ NOTIFY pgrst, 'reload schema';`;
             <div id="public-expense-list-wrapper" class="rounded-3xl glass-card overflow-hidden"></div>
           </section>
 
-          <!-- EVENT GALLERY SECTION (PHOTOS & VIDEOS) -->
+          <!-- EVENT GALLERY SECTION (EVENT.PICS LINK) -->
           <section id="event-gallery" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20 border-t border-white/5">
-            <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-5 mb-8">
+            <div class="rounded-3xl glass-card p-6 sm:p-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
               <div>
-                <div class="text-xs font-bold tracking-[0.25em] text-fuchsia-400 uppercase mb-3">${escapeHtml(cfg.gallerySubLabel || 'Photos & Videos')}</div>
+                <div class="text-xs font-bold tracking-[0.25em] text-fuchsia-400 uppercase mb-2">${escapeHtml(cfg.gallerySubLabel || 'Event.pics Link')}</div>
                 <h2 class="text-3xl sm:text-4xl font-extrabold text-white">${escapeHtml(cfg.galleryTitle || 'Event Gallery')}</h2>
-                <p class="text-sm text-zinc-400 mt-2">Everyone can upload photos and videos and view all shared event memories here.</p>
+                <p class="text-sm sm:text-base text-zinc-300 mt-3">${escapeHtml(cfg.galleryNote || 'Bas ye Event.pics ki link hai — isme saare photos upload kar do.')}</p>
+                <div class="text-xs text-violet-300 font-mono mt-2 break-all">${escapeHtml(cfg.externalGalleryUrl || 'https://event.pics/after-party')}</div>
               </div>
-              <div class="flex flex-wrap items-center gap-3">
-                <button onclick="openUploadGalleryModal()" class="px-5 py-3 rounded-xl bg-gradient-to-r from-violet-600 via-purple-600 to-fuchsia-600 hover:from-violet-500 hover:to-fuchsia-500 text-white text-sm font-bold shadow-[0_0_25px_rgba(168,85,247,0.45)] flex items-center gap-2 transition-all">
-                  <i data-lucide="upload-cloud" class="w-4 h-4"></i> Upload Photo / Video
-                </button>
-                <a href="${escapeHtml(cfg.externalGalleryUrl || 'https://event.pics/after-party')}" target="_blank" rel="noopener noreferrer" class="px-4 py-3 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 text-zinc-200 hover:text-white text-sm font-semibold flex items-center gap-2 transition-all">
-                  <i data-lucide="external-link" class="w-4 h-4 text-violet-400"></i> Event.pics Album
+              <div class="shrink-0">
+                <a href="${escapeHtml(cfg.externalGalleryUrl || 'https://event.pics/after-party')}" target="_blank" rel="noopener noreferrer" class="w-full sm:w-auto px-7 py-4 rounded-2xl bg-gradient-to-r from-violet-600 via-purple-600 to-fuchsia-600 hover:from-violet-500 hover:to-fuchsia-500 text-white text-sm font-bold shadow-[0_0_25px_rgba(168,85,247,0.45)] flex items-center justify-center gap-2 transition-all">
+                  <i data-lucide="external-link" class="w-4 h-4"></i> Open Event.pics Link
                 </a>
               </div>
             </div>
-
-            <div class="flex flex-col sm:flex-row gap-3 justify-between items-stretch sm:items-center mb-6">
-              <div class="flex items-center gap-2">
-                <button onclick="handleGalleryFilter('All')" class="px-3.5 py-2 rounded-xl text-xs font-bold border transition-all ${state.galleryFilter === 'All' ? 'bg-violet-600 text-white border-violet-500' : 'bg-white/5 text-zinc-300 border-white/10 hover:bg-white/10'}">All Media</button>
-                <button onclick="handleGalleryFilter('photo')" class="px-3.5 py-2 rounded-xl text-xs font-bold border transition-all ${state.galleryFilter === 'photo' ? 'bg-violet-600 text-white border-violet-500' : 'bg-white/5 text-zinc-300 border-white/10 hover:bg-white/10'}">Photos</button>
-                <button onclick="handleGalleryFilter('video')" class="px-3.5 py-2 rounded-xl text-xs font-bold border transition-all ${state.galleryFilter === 'video' ? 'bg-violet-600 text-white border-violet-500' : 'bg-white/5 text-zinc-300 border-white/10 hover:bg-white/10'}">Videos</button>
-              </div>
-              <div class="relative">
-                <i data-lucide="search" class="w-4 h-4 text-zinc-500 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
-                <input type="text" value="${escapeHtml(state.gallerySearch)}" oninput="handleGallerySearch(this.value)" placeholder="Search photo/video or uploader..." class="w-full sm:w-64 pl-10 pr-4 py-2.5 rounded-xl bg-white/5 border border-white/10 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-violet-500" />
-              </div>
-            </div>
-
-            <div id="public-gallery-list-wrapper"></div>
           </section>
 
           <!-- STUDENT FEEDBACK SECTION -->
