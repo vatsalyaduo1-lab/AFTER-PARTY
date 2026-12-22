@@ -103,6 +103,7 @@
       <nav class="hidden md:flex items-center gap-7 text-sm font-medium text-zinc-300">
         <button onclick="scrollToSection('home')" class="hover:text-white transition-colors">Home</button>
         <button onclick="scrollToSection('status-board')" class="text-violet-300 hover:text-white font-semibold transition-colors">Status</button>
+        <button onclick="scrollToSection('expense-ledger')" class="hover:text-white transition-colors">Expense Ledger</button>
         <button onclick="scrollToSection('feedback')" class="hover:text-white transition-colors">Feedback</button>
       </nav>
 
@@ -141,6 +142,9 @@
       time: '10:30 PM – 04:00 AM',
       venue: 'Skyline Vault Rooftop, Bhopal',
       statusBtnText: 'View Status Board',
+      ledgerBtnText: 'View Expense Ledger',
+      ledgerSubLabel: 'Transparent Accounting',
+      ledgerTitle: 'Expense Ledger',
       feedbackBtnText: 'Share Feedback',
       feedbackSubLabel: 'Student Voices',
       feedbackTitle: 'Approved Feedback',
@@ -149,6 +153,7 @@
 
     const STORAGE_KEYS = {
       registrations: 'aura_registrations_cache',
+      expenses: 'aura_expenses_cache',
       feedback: 'aura_empty_feedback',
       siteConfig: 'aura_site_config',
     };
@@ -189,6 +194,15 @@ CREATE TABLE IF NOT EXISTS public.site_config (
   updated_at TIMESTAMPTZ DEFAULT now()
 );
 
+CREATE TABLE IF NOT EXISTS public.expenses (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  item TEXT NOT NULL,
+  amount NUMERIC(12,2) NOT NULL DEFAULT 0,
+  category TEXT DEFAULT 'General',
+  notes TEXT DEFAULT '',
+  created_at TIMESTAMPTZ DEFAULT now()
+);
+
 CREATE TABLE IF NOT EXISTS public.feedback (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   student_name TEXT NOT NULL,
@@ -201,6 +215,7 @@ CREATE TABLE IF NOT EXISTS public.feedback (
 ALTER TABLE public.admin_profiles ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.registrations ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.site_config ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.expenses ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.feedback ENABLE ROW LEVEL SECURITY;
 
 DROP POLICY IF EXISTS "Admins can read own profile" ON public.admin_profiles;
@@ -222,6 +237,17 @@ CREATE POLICY "Admin manages registrations"
 DROP POLICY IF EXISTS "Public read site_config" ON public.site_config;
 CREATE POLICY "Public read site_config" ON public.site_config FOR SELECT USING (true);
 
+DROP POLICY IF EXISTS "Public can view expenses" ON public.expenses;
+CREATE POLICY "Public can view expenses"
+  ON public.expenses FOR SELECT TO anon, authenticated
+  USING (true);
+
+DROP POLICY IF EXISTS "Admin manages expenses" ON public.expenses;
+CREATE POLICY "Admin manages expenses"
+  ON public.expenses FOR ALL TO authenticated
+  USING (EXISTS (SELECT 1 FROM public.admin_profiles WHERE id = auth.uid()))
+  WITH CHECK (EXISTS (SELECT 1 FROM public.admin_profiles WHERE id = auth.uid()));
+
 DROP POLICY IF EXISTS "Public read approved feedback" ON public.feedback;
 CREATE POLICY "Public read approved feedback" ON public.feedback FOR SELECT USING (status = 'Approved');
 
@@ -240,9 +266,9 @@ CREATE POLICY "Admin manage feedback" ON public.feedback FOR ALL TO authenticate
 
 GRANT USAGE ON SCHEMA public TO anon, authenticated;
 GRANT SELECT ON public.admin_profiles TO authenticated;
-GRANT SELECT ON public.registrations, public.site_config TO anon, authenticated;
+GRANT SELECT ON public.registrations, public.site_config, public.expenses TO anon, authenticated;
 GRANT SELECT, INSERT ON public.feedback TO anon, authenticated;
-GRANT ALL ON public.registrations, public.site_config, public.feedback TO authenticated;
+GRANT ALL ON public.registrations, public.site_config, public.expenses, public.feedback TO authenticated;
 
 NOTIFY pgrst, 'reload schema';`;
 
@@ -296,16 +322,20 @@ NOTIFY pgrst, 'reload schema';`;
 
       siteConfig: loadSiteConfig(),
       registrations: loadStorage(STORAGE_KEYS.registrations, []),
+      expenses: loadStorage(STORAGE_KEYS.expenses, []),
       feedbacks: loadStorage(STORAGE_KEYS.feedback, []),
 
       publicStatusSearch: '',
       publicPaymentFilter: 'All',
+      publicExpenseSearch: '',
       adminSearchQuery: '',
       adminPaymentFilter: 'All',
+      adminExpenseSearch: '',
       feedbackRating: 5,
 
       modal: null,
       selectedRegistration: null,
+      selectedExpense: null,
     };
 
     let countdownInterval = null;
@@ -350,6 +380,22 @@ NOTIFY pgrst, 'reload schema';`;
           saveStorage(STORAGE_KEYS.registrations, state.registrations);
         }
 
+        const { data: expRows, error: expErr } = await supabaseClient
+          .from('expenses')
+          .select('*')
+          .order('created_at', { ascending: false });
+        if (!expErr && Array.isArray(expRows)) {
+          state.expenses = expRows.map((e) => ({
+            id: e.id,
+            item: e.item || '',
+            amount: Math.max(0, Number(e.amount) || 0),
+            category: e.category || 'General',
+            notes: e.notes || '',
+            createdAt: e.created_at,
+          }));
+          saveStorage(STORAGE_KEYS.expenses, state.expenses);
+        }
+
         const { data: fbRows, error: fbErr } = await supabaseClient
           .from('feedback')
           .select('*')
@@ -381,6 +427,9 @@ NOTIFY pgrst, 'reload schema';`;
             loadGlobalDataFromSupabase();
           })
           .on('postgres_changes', { event: '*', schema: 'public', table: 'registrations' }, () => {
+            loadGlobalDataFromSupabase();
+          })
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'expenses' }, () => {
             loadGlobalDataFromSupabase();
           })
           .on('postgres_changes', { event: '*', schema: 'public', table: 'feedback' }, () => {
@@ -597,9 +646,42 @@ NOTIFY pgrst, 'reload schema';`;
       renderModal();
     }
 
+    function openAddExpenseModal() {
+      if (!state.isAdminAuth) {
+        showToast('Only logged-in admins can add expense entries.', 'error');
+        return;
+      }
+      state.selectedExpense = null;
+      state.modal = 'add-expense';
+      renderModal();
+    }
+
+    function openEditExpenseModal(expId) {
+      if (!state.isAdminAuth) {
+        showToast('Only logged-in admins can edit expense entries.', 'error');
+        return;
+      }
+      state.selectedExpense = state.expenses.find((e) => e.id === expId) || null;
+      if (!state.selectedExpense) return;
+      state.modal = 'edit-expense';
+      renderModal();
+    }
+
+    function openDeleteExpenseModal(expId) {
+      if (!state.isAdminAuth) {
+        showToast('Only logged-in admins can delete expense entries.', 'error');
+        return;
+      }
+      state.selectedExpense = state.expenses.find((e) => e.id === expId) || null;
+      if (!state.selectedExpense) return;
+      state.modal = 'delete-expense';
+      renderModal();
+    }
+
     function closeModal() {
       state.modal = null;
       state.selectedRegistration = null;
+      state.selectedExpense = null;
       renderModal();
     }
 
@@ -887,6 +969,100 @@ NOTIFY pgrst, 'reload schema';`;
       showToast('Registration deleted.', 'info');
     }
 
+    async function handleAddExpenseSubmit(e) {
+      e.preventDefault();
+      if (!state.isAdminAuth) {
+        showToast('Only logged-in admins can add expense entries.', 'error');
+        return;
+      }
+      const item = document.getElementById('add-exp-item').value.trim();
+      const amount = Math.max(0, parseFloat(document.getElementById('add-exp-amount').value) || 0);
+      const category = document.getElementById('add-exp-category').value.trim() || 'General';
+      const notes = document.getElementById('add-exp-notes').value.trim();
+      const errorBox = document.getElementById('add-exp-error');
+
+      if (!item) {
+        errorBox.textContent = 'Expense item name is required.';
+        errorBox.classList.remove('hidden');
+        return;
+      }
+      if (!supabaseClient) {
+        errorBox.textContent = 'Supabase connection unavailable.';
+        errorBox.classList.remove('hidden');
+        return;
+      }
+
+      errorBox.classList.add('hidden');
+      const { error } = await supabaseClient
+        .from('expenses')
+        .insert([{ item, amount, category, notes }]);
+
+      if (error) {
+        errorBox.textContent = error.message || 'Could not add expense entry.';
+        errorBox.classList.remove('hidden');
+        showToast(errorBox.textContent, 'error');
+        return;
+      }
+
+      await loadGlobalDataFromSupabase();
+      closeModal();
+      showToast(`Added expense "${item}" (${formatINR(amount)})!`, 'success');
+    }
+
+    async function handleEditExpenseSubmit(e) {
+      e.preventDefault();
+      if (!state.isAdminAuth || !state.selectedExpense) return;
+      const item = document.getElementById('edit-exp-item').value.trim();
+      const amount = Math.max(0, parseFloat(document.getElementById('edit-exp-amount').value) || 0);
+      const category = document.getElementById('edit-exp-category').value.trim() || 'General';
+      const notes = document.getElementById('edit-exp-notes').value.trim();
+
+      if (!item) {
+        showToast('Expense item name is required.', 'error');
+        return;
+      }
+      if (!supabaseClient) {
+        showToast('Supabase connection unavailable.', 'error');
+        return;
+      }
+
+      const { error } = await supabaseClient
+        .from('expenses')
+        .update({ item, amount, category, notes })
+        .eq('id', state.selectedExpense.id);
+
+      if (error) {
+        showToast('Expense update failed: ' + error.message, 'error');
+        return;
+      }
+
+      await loadGlobalDataFromSupabase();
+      closeModal();
+      showToast('Expense entry updated!', 'success');
+    }
+
+    async function confirmDeleteExpense() {
+      if (!state.isAdminAuth || !state.selectedExpense) return;
+      if (!supabaseClient) {
+        showToast('Supabase connection unavailable.', 'error');
+        return;
+      }
+
+      const { error } = await supabaseClient
+        .from('expenses')
+        .delete()
+        .eq('id', state.selectedExpense.id);
+
+      if (error) {
+        showToast('Delete failed: ' + error.message, 'error');
+        return;
+      }
+
+      await loadGlobalDataFromSupabase();
+      closeModal();
+      showToast('Expense entry deleted.', 'info');
+    }
+
     async function handleFeedbackSubmit(e) {
       e.preventDefault();
       const studentName = document.getElementById('fb-name').value.trim();
@@ -1000,6 +1176,71 @@ NOTIFY pgrst, 'reload schema';`;
         });
     }
 
+    function handlePublicExpenseSearch(val) {
+      state.publicExpenseSearch = val;
+      renderPublicExpenseList();
+    }
+
+    function getFilteredPublicExpenses() {
+      const q = state.publicExpenseSearch.toLowerCase().trim();
+      return [...state.expenses]
+        .sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0))
+        .filter((e) => {
+          return (
+            !q ||
+            (e.item || '').toLowerCase().includes(q) ||
+            (e.category || '').toLowerCase().includes(q) ||
+            (e.notes || '').toLowerCase().includes(q)
+          );
+        });
+    }
+
+    function handleAdminExpenseSearchChange(val) {
+      state.adminExpenseSearch = val;
+      renderAdminExpensesTable();
+    }
+
+    function getFilteredAdminExpenses() {
+      const q = state.adminExpenseSearch.toLowerCase().trim();
+      return [...state.expenses]
+        .sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0))
+        .filter((e) => {
+          return (
+            !q ||
+            (e.item || '').toLowerCase().includes(q) ||
+            (e.category || '').toLowerCase().includes(q) ||
+            (e.notes || '').toLowerCase().includes(q)
+          );
+        });
+    }
+
+    function handleExportExpensesCSV() {
+      const rowsData = getFilteredAdminExpenses();
+      if (rowsData.length === 0) {
+        showToast('No expense entries to export yet.', 'error');
+        return;
+      }
+      const headers = ['Item', 'Category', 'Amount', 'Notes', 'Created At'];
+      const rows = rowsData.map((e) => [
+        `"${(e.item || '').replace(/"/g, '""')}"`,
+        `"${(e.category || 'General').replace(/"/g, '""')}"`,
+        Number(e.amount) || 0,
+        `"${(e.notes || '').replace(/"/g, '""')}"`,
+        e.createdAt || '',
+      ]);
+      const csvContent = [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.setAttribute('download', `after-party-expense-ledger-${new Date().toISOString().slice(0, 10)}.csv`);
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+      showToast(`Exported ${rowsData.length} expense record(s) to CSV.`, 'success');
+    }
+
     function handleExportCSV() {
       const rowsData = getFilteredAdminRegistrations();
       if (rowsData.length === 0) {
@@ -1073,6 +1314,7 @@ NOTIFY pgrst, 'reload schema';`;
         mobileMenu.innerHTML = `
           <button onclick="scrollToSection('home')" class="py-2.5 px-3 text-left rounded-xl hover:bg-white/5 text-zinc-200">Home</button>
           <button onclick="scrollToSection('status-board')" class="py-2.5 px-3 text-left rounded-xl bg-violet-500/15 text-violet-200 font-semibold">Registration &amp; Payment Status</button>
+          <button onclick="scrollToSection('expense-ledger')" class="py-2.5 px-3 text-left rounded-xl hover:bg-white/5 text-zinc-200">Expense Ledger</button>
           <button onclick="scrollToSection('feedback')" class="py-2.5 px-3 text-left rounded-xl hover:bg-white/5 text-zinc-200">Feedback</button>
           <button onclick="setView('${state.isAdminAuth ? 'admin-dashboard' : 'admin-login'}')" class="py-2.5 px-3 text-left rounded-xl border border-white/10 text-violet-300 flex items-center gap-2">
             <i data-lucide="lock" class="w-4 h-4"></i>
@@ -1149,6 +1391,9 @@ NOTIFY pgrst, 'reload schema';`;
                 <button onclick="scrollToSection('status-board')" class="w-full sm:w-auto px-8 py-4 rounded-2xl bg-gradient-to-r from-violet-600 via-purple-600 to-blue-600 hover:from-violet-500 hover:to-blue-500 text-white font-bold text-base shadow-[0_0_35px_rgba(139,92,246,0.55)] hover:shadow-[0_0_45px_rgba(139,92,246,0.75)] transition-all hover:-translate-y-0.5 flex items-center justify-center gap-2">
                   <i data-lucide="clipboard-check" class="w-5 h-5"></i> ${escapeHtml(cfg.statusBtnText)}
                 </button>
+                <button onclick="scrollToSection('expense-ledger')" class="w-full sm:w-auto px-8 py-4 rounded-2xl bg-white/5 hover:bg-white/10 border border-white/15 backdrop-blur-md text-white font-semibold text-base transition-all flex items-center justify-center gap-2">
+                  <i data-lucide="receipt" class="w-4 h-4 text-fuchsia-400"></i> ${escapeHtml(cfg.ledgerBtnText || 'View Expense Ledger')}
+                </button>
                 <button onclick="scrollToSection('feedback')" class="w-full sm:w-auto px-8 py-4 rounded-2xl bg-white/5 hover:bg-white/10 border border-white/15 backdrop-blur-md text-white font-semibold text-base transition-all flex items-center justify-center gap-2">
                   ${escapeHtml(cfg.feedbackBtnText)} <i data-lucide="chevron-right" class="w-4 h-4"></i>
                 </button>
@@ -1209,6 +1454,23 @@ NOTIFY pgrst, 'reload schema';`;
             </div>
 
             <div id="public-status-list-wrapper" class="rounded-3xl glass-card overflow-hidden"></div>
+          </section>
+
+          <!-- PUBLIC READ-ONLY EXPENSE LEDGER SECTION -->
+          <section id="expense-ledger" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20 border-t border-white/5">
+            <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8">
+              <div>
+                <div class="text-xs font-bold tracking-[0.25em] text-fuchsia-400 uppercase mb-3">${escapeHtml(cfg.ledgerSubLabel || 'Transparent Accounting')}</div>
+                <h2 class="text-3xl sm:text-4xl font-extrabold text-white">${escapeHtml(cfg.ledgerTitle || 'Expense Ledger')}</h2>
+                <p class="text-sm text-zinc-400 mt-2">Public read-only expense ledger. Admins manage entries; everyone can check event expenses transparently here.</p>
+              </div>
+              <div class="relative">
+                <i data-lucide="search" class="w-4 h-4 text-zinc-500 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                <input type="text" value="${escapeHtml(state.publicExpenseSearch)}" oninput="handlePublicExpenseSearch(this.value)" placeholder="Search item, category, or note..." class="w-full sm:w-72 pl-10 pr-4 py-2.5 rounded-xl bg-white/5 border border-white/10 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-violet-500" />
+              </div>
+            </div>
+
+            <div id="public-expense-list-wrapper" class="rounded-3xl glass-card overflow-hidden"></div>
           </section>
 
           <!-- STUDENT FEEDBACK SECTION -->
@@ -1298,6 +1560,7 @@ NOTIFY pgrst, 'reload schema';`;
               <div class="flex items-center gap-5">
                 <button onclick="scrollToSection('home')" class="hover:text-white transition-colors">Home</button>
                 <button onclick="scrollToSection('status-board')" class="hover:text-white transition-colors">Status</button>
+                <button onclick="scrollToSection('expense-ledger')" class="hover:text-white transition-colors">Expense Ledger</button>
                 <button onclick="scrollToSection('feedback')" class="hover:text-white transition-colors">Feedback</button>
               </div>
             </div>
@@ -1356,6 +1619,62 @@ NOTIFY pgrst, 'reload schema';`;
       refreshIcons();
     }
 
+    function renderPublicExpenseList() {
+      const wrapper = document.getElementById('public-expense-list-wrapper');
+      if (!wrapper) return;
+      const rows = getFilteredPublicExpenses();
+      const totalExpense = rows.reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
+
+      if (rows.length === 0) {
+        wrapper.innerHTML = `
+          <div class="p-14 text-center text-zinc-400">
+            <i data-lucide="receipt" class="w-10 h-10 mx-auto mb-3 opacity-40"></i>
+            <p class="font-semibold text-white">No expense entries recorded yet.</p>
+            <p class="text-sm mt-1">Admin-added expense ledger entries will appear here.</p>
+          </div>
+        `;
+      } else {
+        wrapper.innerHTML = `
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-sm">
+              <thead class="bg-white/[0.04] text-xs uppercase tracking-wider text-zinc-400 border-b border-white/10">
+                <tr>
+                  <th class="px-5 py-3.5">#</th>
+                  <th class="px-5 py-3.5">Item</th>
+                  <th class="px-5 py-3.5">Category</th>
+                  <th class="px-5 py-3.5">Note</th>
+                  <th class="px-5 py-3.5 text-right">Amount</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-white/5">
+                ${rows
+                  .map(
+                    (e, idx) => `
+                  <tr class="hover:bg-white/[0.03] transition-colors">
+                    <td class="px-5 py-4 text-zinc-500 font-mono text-xs">${idx + 1}</td>
+                    <td class="px-5 py-4 font-semibold text-white">${escapeHtml(e.item)}</td>
+                    <td class="px-5 py-4">
+                      <span class="inline-flex px-2.5 py-1 rounded-full text-xs font-semibold bg-violet-500/15 text-violet-300 border border-violet-500/30">${escapeHtml(e.category || 'General')}</span>
+                    </td>
+                    <td class="px-5 py-4 text-zinc-400 text-xs">${escapeHtml(e.notes || '—')}</td>
+                    <td class="px-5 py-4 text-right font-bold text-rose-300 font-mono">${formatINR(e.amount)}</td>
+                  </tr>`
+                  )
+                  .join('')}
+              </tbody>
+              <tfoot class="bg-white/[0.04] border-t border-white/10">
+                <tr>
+                  <td colspan="4" class="px-5 py-4 text-xs font-bold uppercase tracking-wider text-zinc-300">Total Expenses (${rows.length} ${rows.length === 1 ? 'item' : 'items'})</td>
+                  <td class="px-5 py-4 text-right text-base font-black text-rose-400 font-mono">${formatINR(totalExpense)}</td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        `;
+      }
+      refreshIcons();
+    }
+
     function renderAdminLoginView() {
       return `
         <main class="min-h-[calc(100vh-5rem)] flex items-center justify-center px-4 py-16">
@@ -1394,8 +1713,12 @@ NOTIFY pgrst, 'reload schema';`;
       const totalCollectedMoney = state.registrations.reduce((sum, r) => sum + (Number(r.paidAmount) || 0), 0);
       const totalExpectedMoney = state.registrations.reduce((sum, r) => sum + (Number(r.totalAmount) || 0), 0);
 
+      const totalExpenses = state.expenses.reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
+      const netBalance = totalCollectedMoney - totalExpenses;
+
       const tabs = [
         { id: 'overview', label: 'Registrations', icon: 'users' },
+        { id: 'expenses', label: 'Expense Ledger', icon: 'receipt' },
         { id: 'settings', label: 'Site & Password', icon: 'sliders-horizontal' },
         { id: 'feedback', label: 'Feedback', icon: 'message-square' },
         { id: 'supabase', label: 'Supabase SQL', icon: 'database' },
@@ -1451,6 +1774,45 @@ NOTIFY pgrst, 'reload schema';`;
             </div>
 
             <div id="admin-registrations-table-wrapper" class="rounded-3xl glass-card overflow-hidden"></div>
+          </div>
+        `;
+      } else if (state.adminTab === 'expenses') {
+        tabContent = `
+          <div class="space-y-8 animate-fade-in">
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div class="p-6 rounded-3xl glass-card border border-rose-500/25">
+                <div class="text-xs font-bold uppercase tracking-widest text-rose-300">Total Expenses</div>
+                <div class="text-3xl font-black text-white mt-1">${formatINR(totalExpenses)}</div>
+                <div class="text-xs text-zinc-400 mt-1">${state.expenses.length} recorded expense ${state.expenses.length === 1 ? 'entry' : 'entries'}</div>
+              </div>
+              <div class="p-6 rounded-3xl glass-card border border-emerald-500/25">
+                <div class="text-xs font-bold uppercase tracking-widest text-emerald-300">Total Collected</div>
+                <div class="text-3xl font-black text-emerald-400 mt-1">${formatINR(totalCollectedMoney)}</div>
+                <div class="text-xs text-zinc-400 mt-1">From paid participant entries</div>
+              </div>
+              <div class="p-6 rounded-3xl glass-card border border-violet-500/25">
+                <div class="text-xs font-bold uppercase tracking-widest text-violet-300">Net Balance</div>
+                <div class="text-3xl font-black ${netBalance >= 0 ? 'text-white' : 'text-rose-400'} mt-1">${formatINR(netBalance)}</div>
+                <div class="text-xs text-zinc-400 mt-1">Collected minus total expenses</div>
+              </div>
+            </div>
+
+            <div class="flex flex-col md:flex-row gap-3 justify-between items-stretch md:items-center">
+              <div class="relative flex-1 max-w-md">
+                <i data-lucide="search" class="w-4 h-4 text-zinc-500 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                <input type="text" value="${escapeHtml(state.adminExpenseSearch)}" oninput="handleAdminExpenseSearchChange(this.value)" placeholder="Search item, category, or notes..." class="w-full pl-10 pr-4 py-2.5 rounded-xl bg-white/5 border border-white/10 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-violet-500" />
+              </div>
+              <div class="flex items-center gap-2">
+                <button onclick="openAddExpenseModal()" class="px-4 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-sm font-semibold flex items-center gap-2">
+                  <i data-lucide="plus-circle" class="w-4 h-4"></i> Add Expense
+                </button>
+                <button onclick="handleExportExpensesCSV()" class="px-4 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-zinc-200 text-sm font-semibold flex items-center gap-2">
+                  <i data-lucide="file-spreadsheet" class="w-4 h-4 text-emerald-400"></i> Export CSV
+                </button>
+              </div>
+            </div>
+
+            <div id="admin-expenses-table-wrapper" class="rounded-3xl glass-card overflow-hidden"></div>
           </div>
         `;
       } else if (state.adminTab === 'settings') {
@@ -1768,6 +2130,59 @@ NOTIFY pgrst, 'reload schema';`;
       refreshIcons();
     }
 
+    function renderAdminExpensesTable() {
+      const wrapper = document.getElementById('admin-expenses-table-wrapper');
+      if (!wrapper) return;
+      const rows = getFilteredAdminExpenses();
+      if (rows.length === 0) {
+        wrapper.innerHTML = `
+          <div class="p-14 text-center text-zinc-400">
+            <i data-lucide="receipt" class="w-10 h-10 mx-auto mb-3 opacity-40"></i>
+            <p class="font-semibold text-white">No expense entries added yet.</p>
+            <p class="text-sm mt-1">Click &ldquo;Add Expense&rdquo; to record an expense item and amount.</p>
+          </div>
+        `;
+      } else {
+        wrapper.innerHTML = `
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-sm">
+              <thead class="bg-white/[0.04] text-xs uppercase tracking-wider text-zinc-400 border-b border-white/10">
+                <tr>
+                  <th class="px-5 py-3.5">Item</th>
+                  <th class="px-5 py-3.5">Category</th>
+                  <th class="px-5 py-3.5">Amount</th>
+                  <th class="px-5 py-3.5">Note</th>
+                  <th class="px-5 py-3.5 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-white/5">
+                ${rows
+                  .map(
+                    (e) => `
+                  <tr class="hover:bg-white/[0.03] transition-colors">
+                    <td class="px-5 py-4 font-semibold text-white">${escapeHtml(e.item)}</td>
+                    <td class="px-5 py-4">
+                      <span class="inline-flex px-2.5 py-1 rounded-full text-xs font-semibold bg-violet-500/15 text-violet-300 border border-violet-500/30">${escapeHtml(e.category || 'General')}</span>
+                    </td>
+                    <td class="px-5 py-4 font-bold text-rose-300 font-mono">${formatINR(e.amount)}</td>
+                    <td class="px-5 py-4 text-zinc-400 text-xs">${escapeHtml(e.notes || '—')}</td>
+                    <td class="px-5 py-4">
+                      <div class="flex items-center justify-end gap-1.5">
+                        <button onclick="openEditExpenseModal('${e.id}')" class="p-2 rounded-lg hover:bg-emerald-500/20 text-zinc-400 hover:text-emerald-400" title="Edit Expense"><i data-lucide="square-pen" class="w-4 h-4"></i></button>
+                        <button onclick="openDeleteExpenseModal('${e.id}')" class="p-2 rounded-lg hover:bg-rose-500/20 text-zinc-400 hover:text-rose-400" title="Delete Expense"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                      </div>
+                    </td>
+                  </tr>`
+                  )
+                  .join('')}
+              </tbody>
+            </table>
+          </div>
+        `;
+      }
+      refreshIcons();
+    }
+
     function syncPaymentStatusFromAmounts(mode) {
       const prefix = mode === 'edit' ? 'edit-reg' : 'add-reg';
       const totalVal = Math.max(0, parseFloat(document.getElementById(`${prefix}-total-amount`)?.value) || 0);
@@ -1901,6 +2316,82 @@ NOTIFY pgrst, 'reload schema';`;
             </div>
           </div>
         `;
+      } else if (state.modal === 'add-expense') {
+        root.innerHTML = `
+          <div class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+            <form onsubmit="handleAddExpenseSubmit(event)" class="w-full max-w-md p-6 sm:p-8 rounded-3xl bg-[#0B0B14] border border-white/15 shadow-2xl space-y-4 animate-fade-in">
+              <div class="flex items-center justify-between">
+                <h3 class="text-xl font-extrabold text-white">Add Expense Entry (Admin)</h3>
+                <button type="button" onclick="closeModal()" class="text-zinc-400 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
+              </div>
+              <div id="add-exp-error" class="hidden p-3 rounded-xl bg-rose-500/15 border border-rose-500/30 text-xs text-rose-300"></div>
+              <div>
+                <label class="block text-xs text-zinc-400 mb-1">Expense Item *</label>
+                <input id="add-exp-item" type="text" required placeholder="e.g. Sound & DJ Setup" class="w-full px-4 py-3 rounded-xl bg-black/40 border border-white/10 text-white placeholder-zinc-500 focus:outline-none focus:border-violet-500" />
+              </div>
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs text-zinc-400 mb-1">Amount (₹) *</label>
+                  <input id="add-exp-amount" type="number" min="0" step="any" required value="0" class="w-full px-4 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-sm focus:outline-none focus:border-violet-500" />
+                </div>
+                <div>
+                  <label class="block text-xs text-zinc-400 mb-1">Category</label>
+                  <input id="add-exp-category" type="text" value="General" placeholder="Venue / Food / Decor" class="w-full px-4 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-sm focus:outline-none focus:border-violet-500" />
+                </div>
+              </div>
+              <div>
+                <label class="block text-xs text-zinc-400 mb-1">Note (Optional)</label>
+                <input id="add-exp-notes" type="text" placeholder="e.g. Advance paid at counter" class="w-full px-4 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white placeholder-zinc-500 focus:outline-none focus:border-violet-500 text-sm" />
+              </div>
+              <button type="submit" class="w-full py-3.5 rounded-xl bg-gradient-to-r from-violet-600 to-blue-600 hover:from-violet-500 hover:to-blue-500 text-white font-bold">Save Expense</button>
+            </form>
+          </div>
+        `;
+      } else if (state.modal === 'edit-expense' && state.selectedExpense) {
+        const exp = state.selectedExpense;
+        root.innerHTML = `
+          <div class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+            <form onsubmit="handleEditExpenseSubmit(event)" class="w-full max-w-md p-6 sm:p-8 rounded-3xl bg-[#0B0B14] border border-white/15 shadow-2xl space-y-4 animate-fade-in">
+              <div class="flex items-center justify-between">
+                <h3 class="text-lg font-extrabold text-white">Edit Expense — ${escapeHtml(exp.item)}</h3>
+                <button type="button" onclick="closeModal()" class="text-zinc-400 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
+              </div>
+              <div>
+                <label class="block text-xs text-zinc-400 mb-1">Expense Item *</label>
+                <input id="edit-exp-item" type="text" required value="${escapeHtml(exp.item)}" class="w-full px-4 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-sm focus:outline-none focus:border-violet-500" />
+              </div>
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs text-zinc-400 mb-1">Amount (₹) *</label>
+                  <input id="edit-exp-amount" type="number" min="0" step="any" required value="${Number(exp.amount) || 0}" class="w-full px-4 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-sm focus:outline-none focus:border-violet-500" />
+                </div>
+                <div>
+                  <label class="block text-xs text-zinc-400 mb-1">Category</label>
+                  <input id="edit-exp-category" type="text" value="${escapeHtml(exp.category || 'General')}" class="w-full px-4 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-sm focus:outline-none focus:border-violet-500" />
+                </div>
+              </div>
+              <div>
+                <label class="block text-xs text-zinc-400 mb-1">Note</label>
+                <input id="edit-exp-notes" type="text" value="${escapeHtml(exp.notes || '')}" class="w-full px-4 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-sm focus:outline-none focus:border-violet-500" />
+              </div>
+              <button type="submit" class="w-full py-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold">Save Changes</button>
+            </form>
+          </div>
+        `;
+      } else if (state.modal === 'delete-expense' && state.selectedExpense) {
+        const exp = state.selectedExpense;
+        root.innerHTML = `
+          <div class="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+            <div class="w-full max-w-sm p-6 rounded-3xl bg-[#0B0B14] border border-white/15 shadow-2xl animate-fade-in">
+              <h3 class="text-lg font-bold text-white mb-2">Delete Expense Entry?</h3>
+              <p class="text-sm text-zinc-400 mb-6">Remove <span class="text-white font-semibold">${escapeHtml(exp.item)}</span> (${formatINR(exp.amount)}) from the expense ledger? This cannot be undone.</p>
+              <div class="flex gap-3 justify-end">
+                <button onclick="closeModal()" class="px-4 py-2 rounded-xl bg-white/5 text-sm text-zinc-300 hover:bg-white/10">Cancel</button>
+                <button onclick="confirmDeleteExpense()" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-sm font-semibold text-white">Delete</button>
+              </div>
+            </div>
+          </div>
+        `;
       }
       refreshIcons();
     }
@@ -1911,6 +2402,7 @@ NOTIFY pgrst, 'reload schema';`;
         root.innerHTML = renderHomeView();
         startCountdown();
         renderPublicStatusList();
+        renderPublicExpenseList();
       } else if (state.activeView === 'admin-login') {
         if (countdownInterval) clearInterval(countdownInterval);
         root.innerHTML = renderAdminLoginView();
@@ -1918,6 +2410,7 @@ NOTIFY pgrst, 'reload schema';`;
         if (countdownInterval) clearInterval(countdownInterval);
         root.innerHTML = renderAdminDashboardView();
         if (state.adminTab === 'overview') renderAdminRegistrationsTable();
+        else if (state.adminTab === 'expenses') renderAdminExpensesTable();
       }
       refreshIcons();
     }
